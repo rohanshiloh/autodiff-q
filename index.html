@@ -353,9 +353,9 @@ table.num td:first-child{font-family:var(--sans);font-size:12.5px}
   <h3 id="i-modes"><span class="n">3</span>Forward and Reverse</h3>
   <p>Write the program as steps \(\theta = v_0 \to v_1 \to \dots \to v_K = f\), with Jacobians \(J_k = \partial v_k/\partial v_{k-1}\). The chain rule says</p>
   <div class="eqfig" id="eq-chain">
-    <div class="eqlabels top"><span class="eql" data-t="cg">the gradient: one row, n entries<i style="--c:#3b82f6"></i></span><span class="eql" data-t="ck">the last step's Jacobian<i style="--c:#ef4444"></i></span></div>
-    <div class="eqmath">\[ \class{cg}{\bbox[#3b82f6,6px]{\nabla f(\theta)^{\top}}} \;=\; \class{ck}{\bbox[#ef4444,6px]{J_K}}\,\class{cm}{\bbox[#64748b,6px]{J_{K-1}\cdots J_2}}\,\class{c1}{\bbox[#f59e0b,6px]{J_1}} \]</div>
-    <div class="eqlabels bottom"><span class="eql" data-t="cm">every step between<i style="--c:#64748b"></i></span><span class="eql" data-t="c1">the first step's Jacobian<i style="--c:#f59e0b"></i></span></div>
+    <div class="eqlabels top"><span class="eql" data-t="cg">the gradient<i style="--c:#3b82f6"></i></span><span class="eql" data-t="ck">last step<i style="--c:#ef4444"></i></span><span class="eql" data-t="c1">first step<i style="--c:#f59e0b"></i></span></div>
+    <div class="eqmath">\[ \class{cg}{\bbox[#3b82f6,6px]{\nabla f(\theta)^{\top}}} \quad=\quad \class{ck}{\bbox[#ef4444,6px]{J_K}}\quad\class{cm}{\bbox[#64748b,6px]{J_{K-1}\cdots J_2}}\quad\class{c1}{\bbox[#f59e0b,6px]{J_1}} \]</div>
+    <div class="eqlabels bottom"><span class="eql" data-t="cm">every step between<i style="--c:#64748b"></i></span></div>
     <svg class="eqarrows" aria-hidden="true"></svg>
   </div>
   <p>The product can be taken in either order. <b>Forward mode</b> starts from a direction \(\dot\theta\) and carries \(\dot v_k = J_k \dot v_{k-1}\) alongside the values — one pass gives one directional derivative, so a gradient needs n passes. It is what dual numbers do: every number travels with its derivative. <b>Reverse mode</b> starts from the output with \(\bar v_K = 1\) and carries the <i>adjoint</i> \(\bar v_{k-1} = J_k^{\top}\bar v_k\) backwards — one pass gives the whole gradient. The rule for each step is its vector–Jacobian product \(\bar v \mapsto J^{\top}\bar v\), which never forms J.</p>
@@ -369,9 +369,9 @@ table.num td:first-child{font-family:var(--sans);font-size:12.5px}
   <h3 id="i-arrays"><span class="n">5</span>Arrays, Not Scalars</h3>
   <p>A textbook tape records scalars: Σx² over a thousand numbers is three thousand rows. That is fatal in q, where the cost of an interpreted step dwarfs the arithmetic in it. So every row of this tape holds a whole array, and every rule is written for arrays: <code>ml</code> on two vectors is one row; <code>mm</code> on an N×K and a K×T matrix is one row, whose rule is two more matrix products,</p>
   <div class="eqfig" id="eq-mm">
-    <div class="eqlabels top"><span class="eql" data-t="mz">forward: one row of the tape<i style="--c:#64748b"></i></span><span class="eql" data-t="mx">what X receives<i style="--c:#3b82f6"></i></span></div>
-    <div class="eqmath">\[ \class{mz}{\bbox[#64748b,6px]{Z = XY}} \quad\Rightarrow\quad \class{mx}{\bbox[#3b82f6,6px]{\bar X = \bar Z\,Y^{\top}}} \qquad \class{my}{\bbox[#f59e0b,6px]{\bar Y = X^{\top}\bar Z}} \]</div>
-    <div class="eqlabels bottom"><span class="eql" data-t="my">what Y receives<i style="--c:#f59e0b"></i></span></div>
+    <div class="eqlabels top"><span class="eql" data-t="mz">forward<i style="--c:#64748b"></i></span><span class="eql" data-t="my">what Y receives<i style="--c:#f59e0b"></i></span></div>
+    <div class="eqmath">\[ \class{mz}{\bbox[#64748b,6px]{Z = XY}}\qquad\Rightarrow\qquad \class{mx}{\bbox[#3b82f6,6px]{\bar X = \bar Z\,Y^{\top}}}\qquad \qquad \class{my}{\bbox[#f59e0b,6px]{\bar Y = X^{\top}\bar Z}} \]</div>
+    <div class="eqlabels bottom"><span class="eql" data-t="mx">what X receives<i style="--c:#3b82f6"></i></span></div>
     <svg class="eqarrows" aria-hidden="true"></svg>
   </div>
   <p>Arrays bring one subtlety. q extends an atom across a vector and a vector across a matrix's rows. Forward, that is free; backward, every copy sent blame, and the copies' blame must be summed back to the one original. <code>.ad.unb</code> does it: an atom input gets the sum of everything, a vector input against a matrix gets the sum of each row. Lab A3 counts the rows both ways; Smeding and colleagues call the same move "dual arrays" and show it is what makes the method fast for array languages.</p>
@@ -383,16 +383,22 @@ table.num td:first-child{font-family:var(--sans);font-size:12.5px}
   <p><span class="mnote"><b>Why the reverse scan.</b> Tomorrow's variance depends on today's, so today's variance is blamed for its own term in the likelihood and, through b, for everything after it. Collecting that blame from the end backwards is the same recursion, run the other way: the two equations below.</span>A loop run through the tape is unrolled into it: GARCH's variance recursion over 2,000 days, written step by step, becomes some twenty thousand rows, each a scalar. The tape is not wrong, only slow. The cure is the same as for arrays: make the whole recursion one verb, <code>lr</code>, whose rule is the recursion run backwards — one row forward, one scan back (Lab B1). Kinks are the other hazard. <code>rl</code>, max(x, 0), the call payoff, has derivative 1 above the strike and 0 below, and that is all the tape knows. For a call it is enough: the pathwise delta is unbiased because the payoff is continuous. For a digital it is not — the pathwise derivative is zero almost everywhere and misses the jump at the strike entirely, which is mistake 04 below.</p>
   <p>The <code>lr</code> verb, written out. Forward, the recursion that makes GARCH's variance:</p>
   <div class="eqfig" id="eq-lr-f">
-    <div class="eqlabels top"><span class="eql" data-t="fh">today's variance<i style="--c:#3b82f6"></i></span><span class="eql" data-t="fb">persistence<i style="--c:#f59e0b"></i></span></div>
-    <div class="eqmath">\[ \class{fh}{\bbox[#3b82f6,6px]{h_t}} \;=\; \class{fc}{\bbox[#22c55e,6px]{c_t}} \;+\; \class{fb}{\bbox[#f59e0b,6px]{b}}\,\class{fp}{\bbox[#64748b,6px]{h_{t-1}}} \]</div>
-    <div class="eqlabels bottom"><span class="eql" data-t="fc">the new input: ω + a·r²<i style="--c:#22c55e"></i></span><span class="eql" data-t="fp">yesterday's variance<i style="--c:#64748b"></i></span></div>
+    <div class="eqlabels top"><span class="eql" data-t="fh">today<i style="--c:#3b82f6"></i></span><span class="eql" data-t="fb">persistence<i style="--c:#f59e0b"></i></span></div>
+    <div class="eqmath">\[ \class{fh}{\bbox[#3b82f6,6px]{h_t}} \quad=\quad \class{fc}{\bbox[#22c55e,6px]{c_t}} \quad+\quad \class{fb}{\bbox[#f59e0b,6px]{b}}\;\cdot\;\class{fp}{\bbox[#64748b,6px]{h_{t-1}}} \]</div>
+    <div class="eqlabels bottom"><span class="eql" data-t="fc">new input, ω + a·r²<i style="--c:#22c55e"></i></span><span class="eql" data-t="fp">yesterday<i style="--c:#64748b"></i></span></div>
     <svg class="eqarrows" aria-hidden="true"></svg>
   </div>
   <p>Backward, the adjoint λ<sub>t</sub> collects the blame arriving at h<sub>t</sub> directly and the blame carried back from h<sub>t+1</sub> — the same recursion, from the end. Then each input reads off its share:</p>
   <div class="eqfig" id="eq-lr-b">
-    <div class="eqlabels top"><span class="eql" data-t="bl">total blame on h_t<i style="--c:#3b82f6"></i></span><span class="eql" data-t="bb">b passes it back a day<i style="--c:#f59e0b"></i></span></div>
-    <div class="eqmath">\[ \class{bl}{\bbox[#3b82f6,6px]{\lambda_t}} \;=\; \class{bg}{\bbox[#ef4444,6px]{\bar h_t}} \;+\; \class{bb}{\bbox[#f59e0b,6px]{b\,\lambda_{t+1}}} \qquad \class{bc}{\bbox[#22c55e,6px]{\bar c = \lambda}} \qquad \class{bs}{\bbox[#a855f7,6px]{\bar b = \textstyle\sum_t \lambda_t\, h_{t-1}}} \]</div>
-    <div class="eqlabels bottom"><span class="eql" data-t="bg">blame arriving from the likelihood<i style="--c:#ef4444"></i></span><span class="eql" data-t="bc">what each c_t receives<i style="--c:#22c55e"></i></span><span class="eql" data-t="bs">what b receives<i style="--c:#a855f7"></i></span></div>
+    <div class="eqlabels top"><span class="eql" data-t="bl">total blame on hₜ<i style="--c:#3b82f6"></i></span><span class="eql" data-t="bb">a day back<i style="--c:#f59e0b"></i></span></div>
+    <div class="eqmath">\[ \class{bl}{\bbox[#3b82f6,6px]{\lambda_t}} \;\;=\;\; \class{bg}{\bbox[#ef4444,6px]{\bar h_t}} \;\;+\;\; \qquad \class{bb}{\bbox[#f59e0b,6px]{b\,\lambda_{t+1}}} \]</div>
+    <div class="eqlabels bottom"><span class="eql" data-t="bg">from the likelihood<i style="--c:#ef4444"></i></span></div>
+    <svg class="eqarrows" aria-hidden="true"></svg>
+  </div>
+  <div class="eqfig" id="eq-lr-s">
+    <div class="eqlabels top"><span class="eql" data-t="bc">each cₜ's share<i style="--c:#22c55e"></i></span></div>
+    <div class="eqmath">\[ \class{bc}{\bbox[#22c55e,6px]{\bar c = \lambda}}\qquad \qquad \qquad \class{bs}{\bbox[#a855f7,6px]{\bar b = \textstyle\sum_t \lambda_t\, h_{t-1}}} \]</div>
+    <div class="eqlabels bottom"><span class="eql" data-t="bs">b's share<i style="--c:#a855f7"></i></span></div>
     <svg class="eqarrows" aria-hidden="true"></svg>
   </div>
 
@@ -1352,7 +1358,7 @@ function drawEq(){document.querySelectorAll('.eqfig').forEach(function(f,k){
   f.querySelectorAll('.eql').forEach(function(l){            /* dots above sit right of their term, dots below left */
     var t=f.querySelector('.'+l.dataset.t),c=l.querySelector('i'); if(!t||!c) return;
     l.style.left='0px'; var a=c.getBoundingClientRect(),b=t.getBoundingClientRect();
-    l.style.left=(b.left+b.width/2+(l.closest('.top')?36:-36)-(a.left+a.width/2))+'px';});
+    l.style.left=(b.left+b.width/2+(l.closest('.top')?36:-36)-(a.left+a.width/2))+'px'; var lb=l.getBoundingClientRect(); if(lb.left<R.left) l.style.left=(parseFloat(l.style.left)+R.left-lb.left)+'px'; if(lb.right>R.right) l.style.left=(parseFloat(l.style.left)-(lb.right-R.right))+'px';});
   f.querySelectorAll('.eql').forEach(function(l){
     var t=f.querySelector('.'+l.dataset.t),c=l.querySelector('i'); if(!t||!c) return;
     var a=c.getBoundingClientRect(),b=t.getBoundingClientRect(),up=!!l.closest('.top');
