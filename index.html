@@ -374,7 +374,7 @@ table.num td:first-child{font-family:var(--sans);font-size:12.5px}
   <p><span class="mnote"><b>Seeds pick rows.</b> <code>.ad.vjp[.am.jac2;2 0.5;1 0f]</code> returns (0.5, 2), the first row; seed <code>0 1f</code> returns (1, 1), the second. Seed <code>1 1f</code> — what <code>.ad.lg</code> uses — returns their sum, (1.5, 3), the gradient of f<sub>1</sub> + f<sub>2</sub>.</span>When a function has several outputs as well as several inputs, its rates form a table: the <i>Jacobian</i>, one row per output, one column per input. For f(x, y) = (x·y, x + y²) at (2, ½):</p>
   <div class="eqfig" id="eq-jac">
     <div class="eqlabels top"><span class="eql" data-t="jr1">row 1: how x·y answers x, y<i style="--c:#3b82f6"></i></span></div>
-    <div class="eqmath">\[ J \;=\; \begin{pmatrix} \class{jr1}{\bbox[#3b82f6,6px]{\partial_x(xy) & \partial_y(xy)}} \\ \class{jr2}{\bbox[#f59e0b,6px]{\partial_x(x+y^2) & \partial_y(x+y^2)}} \end{pmatrix} \;=\; \begin{pmatrix} y & x \\ 1 & 2y \end{pmatrix} \;=\; \begin{pmatrix} 0.5 & 2 \\ 1 & 1 \end{pmatrix} \]</div>
+    <div class="eqmath">\[ J \;=\; \begin{pmatrix} \class{jr1}{\bbox[#3b82f6,6px]{\partial_x(xy)}} & \bbox[#3b82f6,6px]{\partial_y(xy)} \\ \class{jr2}{\bbox[#f59e0b,6px]{\partial_x(x+y^2)}} & \bbox[#f59e0b,6px]{\partial_y(x+y^2)} \end{pmatrix} \;=\; \begin{pmatrix} y & x \\ 1 & 2y \end{pmatrix} \;=\; \begin{pmatrix} 0.5 & 2 \\ 1 & 1 \end{pmatrix} \]</div>
     <div class="eqlabels bottom"><span class="eql" data-t="jr2">row 2: how x + y² answers x, y<i style="--c:#f59e0b"></i></span></div>
     <svg class="eqarrows" aria-hidden="true"></svg>
   </div>
