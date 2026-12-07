@@ -27,6 +27,11 @@ rs refuses a shape with the wrong count                            0         0  
 constant output: its value, a zero gradient                        0         0  PASS
 vector output, unit seed: gradient of the sum                      0     1e-15  PASS
 vector output, seed s: s times the Jacobian                        0     1e-15  PASS
+calculus: slope of x^2 at 3 is 6                                   0         0  PASS
+calculus: chain rule, d/dx e^(x^2) at 1 = 2e                       0     1e-15  PASS
+calculus: Jacobian row 1 by seed 1 0 = 0.5 2                       0         0  PASS
+calculus: Jacobian row 2 by seed 0 1 = 1 1                         0         0  PASS
+unit seed on a joined vector output: 1.5 3                         0         0  PASS
 overflow: 1/exp t at t=1000, gradient 0 not null                   0         0  PASS
 norm at (3,4): gradient (0.6, 0.8)                      1.110223e-16     1e-15  PASS
 norm at the origin: gradient null, as in JAX                       0         0  PASS
@@ -71,15 +76,15 @@ C2 deltas all positive, sum in (0.4, 0.8)                          0         0  
 C2 rows: 13                                                        0         0  PASS
 
 5 · timings, ms a call — q 5 2026.10.23
-A3 sum of squares, scalar tape (3,002 rows)                       26 ms a call
-A3 sum of squares, array tape (3 rows)                         0.009 ms a call
-B1 GARCH value alone                                           0.258 ms a call
-B1 GARCH hand gradient, .garch.lg                              0.476 ms a call
-B1 GARCH tape, one lr row (50 rows)                            0.508 ms a call
-B1 GARCH tape, unrolled (20,038 rows)                          703.2 ms a call
-B1 GARCH central differences, 6 values                          1.51 ms a call
+A3 sum of squares, scalar tape (3,002 rows)                    27.45 ms a call
+A3 sum of squares, array tape (3 rows)                        0.0095 ms a call
+B1 GARCH value alone                                            0.25 ms a call
+B1 GARCH hand gradient, .garch.lg                              0.484 ms a call
+B1 GARCH tape, one lr row (50 rows)                            0.526 ms a call
+B1 GARCH tape, unrolled (20,038 rows)                          743.4 ms a call
+B1 GARCH central differences, 6 values                          1.59 ms a call
 C2 basket, one price                                            0.35 ms a call
 C2 basket, 20 deltas by tape                                     1.4 ms a call
 C2 basket, 20 deltas by 40 bumped prices                    15.33333 ms a call
 
-61/61 PASS
+66/66 PASS
