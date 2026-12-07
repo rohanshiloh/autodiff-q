@@ -37,7 +37,9 @@
 .ad.rl:.ad.op1[`rl;{x*x>0}]                                             / max(x, 0): a call payoff
 .ad.pw:{[x;n] x:.ad.L x; .ad.push[`pw;x;n;.ad.V[x] xexp n]}             / x to a constant power
 .ad.ix:{[x;i] x:.ad.L x; .ad.push[`ix;x;i;.ad.V[x] i]}                  / x[i]: an atom or a slice
-.ad.rs:{[x;s] x:.ad.L x; .ad.push[`rs;x;s;s#.ad.V x]}                   / reshape a vector, s#x
+.ad.rs:{[x;s] x:.ad.L x; v:.ad.V x;                                     / reshape a vector, s#x — strictly:
+  if[(0h=type v)|(prd s)<>count v; '"rs: needs a vector with prd s elements"]; / q's # would cycle or truncate,
+  .ad.push[`rs;x;s;s#v]}                                                / and raze g could not undo that
 .ad.scan:{[b;c] {[b;x;c] c+b*x}[b]\[0f;c]}                              / h_t = c_t + b h_(t−1), h_0 = 0
 .ad.lr:{[b;c] b:.ad.L b; c:.ad.L c; .ad.push[`lr;b,c;::;.ad.scan[.ad.V b;.ad.V c]]}
 
@@ -77,14 +79,18 @@
 .ad.bk:{[G;i] o:.ad.O i; if[o in`k`leaf; :G]; a:.ad.A i; x:.ad.V a;
   d:.ad.R[o][G i;.ad.V i;x;.ad.P i];
   @[G;a;+;.ad.unb'[d;x]]}
-.ad.grad:{[y] G:(::),(-1+count .ad.V)#0f; G[y]:1f;
+.ad.gradS:{[y;s] G:(::),(-1+count .ad.V)#0f; G[y]:s;                   / s: the output's adjoint, its seed
   {[G;i] $[0f~G i;G;.ad.bk[G;i]]}/[G;reverse 1+til y]}
+.ad.grad:{[y] .ad.gradS[y;1f]}                                          / seed 1: for a vector output, ∇ of its sum
 
 / ======================= the interface =======================
 / .ad.lg[f;θ] — f's value and its gradient at θ, in Chapter Three's shape: θ → (lp; gradient). So
-/ .ad.lg[f] drops into .hm.sample wherever a hand-written lg did.
-.ad.lg:{[f;th] .ad.reset[]; t:.ad.leaf th; y:f t; G:.ad.grad y; (.ad.V y;G t)}
-.ad.val:{[f;th] .ad.reset[]; .ad.V f .ad.leaf th}                       / the value alone
+/ .ad.lg[f] drops into .hm.sample wherever a hand-written lg did. f should return a scalar; for a vector
+/ output, .ad.lg gives the gradient of its sum, and .ad.vjp[f;θ;s] gives s·J — the seed s chooses the mix.
+/ The output is lifted, so a model that returns a plain number gives that number and a zero gradient.
+.ad.vjp:{[f;th;s] .ad.reset[]; t:.ad.leaf th; y:.ad.L f t; G:.ad.gradS[y;s]; (.ad.V y;(0f*th)+G t)}
+.ad.lg:{[f;th] .ad.vjp[f;th;1f]}                                        / scalar f: value and gradient
+.ad.val:{[f;th] .ad.reset[]; .ad.V .ad.L f .ad.leaf th}                 / the value alone
 / central differences, one coordinate at a time — the slow way, kept for checking the fast one
 .ad.fd:{[f;th;h] {[f;th;h;j] e:h*j=til count th; ((f th+e)-f th-e)%2*h}[f;th;h] each til count th}
 .ad.check:{[f;th] a:last .ad.lg[f;th]; n:.ad.fd[.ad.val f;th;1e-6]; max abs[a-n]%1f|abs n}

@@ -43,7 +43,10 @@ class Tape:
     def rl(s, x): return s.op1('rl', lambda a: a * (np.asarray(a) > 0), x)
     def pw(s, x, n): x = s.L(x); return s.push('pw', [x], n, np.asarray(s.V[x]) ** n)
     def ix(s, x, i): x = s.L(x); return s.push('ix', [x], i, np.asarray(s.V[x])[i])
-    def rs(s, x, sh): x = s.L(x); return s.push('rs', [x], sh, np.asarray(s.V[x]).reshape(sh))
+    def rs(s, x, sh):
+        x = s.L(x); v = np.asarray(s.V[x])
+        if v.ndim != 1 or int(np.prod(sh)) != v.size: raise ValueError('rs: needs a vector with prod(sh) elements')
+        return s.push('rs', [x], sh, v.reshape(sh))
     def lr(s, b, c): b, c = s.L(b), s.L(c); return s.push('lr', [b, c], None, scan(s.V[b], s.V[c]))
 
 def scan(b, c):
@@ -94,8 +97,8 @@ def unb(g, x):
     if np.ndim(g) == 2 and np.ndim(x) == 1: return np.sum(g, axis=1)
     return g
 
-def grad(T, y):
-    G = [None] + [0.0] * (len(T.V) - 1); G[y] = 1.0
+def grad(T, y, seed=1.0):
+    G = [None] + [0.0] * (len(T.V) - 1); G[y] = seed
     for i in range(y, 0, -1):
         if isinstance(G[i], float) and G[i] == 0.0: continue
         o = T.O[i]
@@ -105,12 +108,15 @@ def grad(T, y):
         for j, dj, xj in zip(a, d, x): G[j] = G[j] + unb(dj, xj)   # ADD: fan-out
     return G
 
+def vjp(f, th, seed):
+    T = Tape(); t = T.leaf(th); y = T.L(f(T, t)); G = grad(T, y, seed)   # the output is lifted, as in ad.q
+    return T.V[y], np.zeros_like(np.asarray(th, float)) + G[t], T
+
 def lg(f, th):
-    T = Tape(); t = T.leaf(th); y = f(T, t); G = grad(T, y)
-    return float(T.V[y]), np.asarray(G[t], float), T
+    v, g, T = vjp(f, th, 1.0); return float(v), g, T
 
 def val(f, th):
-    T = Tape(); return float(T.V[f(T, T.leaf(th))])
+    T = Tape(); return float(T.V[T.L(f(T, T.leaf(th)))])
 
 def fd(f, th, h=1e-6):
     th = np.asarray(th, float); out = []

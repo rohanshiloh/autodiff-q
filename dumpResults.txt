@@ -1,0 +1,73 @@
+
+1 · one rule per verb: tape against central differences, relative error
+rule tAd                                                 4.67923e-10     1e-06  PASS
+rule tSb                                                7.922027e-11     1e-06  PASS
+rule tMl                                                6.355275e-10     1e-06  PASS
+rule tDv                                                2.661417e-10     1e-06  PASS
+rule tNg                                                4.670937e-10     1e-06  PASS
+rule tEx                                                7.238029e-10     1e-06  PASS
+rule tLn                                                1.751468e-10     1e-06  PASS
+rule tRt                                                7.977856e-10     1e-06  PASS
+rule tPw                                                5.318572e-10     1e-06  PASS
+rule tIx                                                2.574267e-10     1e-06  PASS
+rule tMmMM                                              3.820084e-10     1e-06  PASS
+rule tMmMV                                              1.460389e-10     1e-06  PASS
+rule tMmVM                                              2.828779e-10     1e-06  PASS
+rule tMmVV                                              2.807714e-10     1e-06  PASS
+rule tCat                                               1.866625e-10     1e-06  PASS
+rule tRl                                                2.488001e-10     1e-06  PASS
+rule tLr                                                 3.25003e-10     1e-06  PASS
+rule tBcA                                               5.697481e-10     1e-06  PASS
+rule tBcV                                                1.39778e-10     1e-06  PASS
+rule tBcM                                                7.69667e-10     1e-06  PASS
+rule tSmM                                               4.670937e-10     1e-06  PASS
+
+1b · the engine's edges: reshape, constant and vector outputs, overflow
+rs refuses a shape with the wrong count                            0         0  PASS
+constant output: its value, a zero gradient                        0         0  PASS
+vector output, unit seed: gradient of the sum                      0     1e-15  PASS
+vector output, seed s: s times the Jacobian                        0     1e-15  PASS
+overflow: 1/exp t at t=1000, gradient 0 not null                   0         0  PASS
+norm at (3,4): gradient (0.6, 0.8)                      1.110223e-16     1e-15  PASS
+norm at the origin: gradient null, as in JAX                       0         0  PASS
+
+2 · the mechanics: Labs A1-A3
+A1 toy: value 3.297443                                             0     1e-12  PASS
+A1 toy: gradient = 1/x+e^y, 1/y+x e^y                              0     1e-12  PASS
+A1 toy: eight rows on the tape                                     0         0  PASS
+A1 toy: tape against central differences                9.836168e-11     1e-08  PASS
+A2 cube: 3x^2 at 1.5 = 6.75                                        0     1e-12  PASS
+A3 scalar and array tapes: same gradient                           0     1e-12  PASS
+A3 array gradient = 2x                                             0         0  PASS
+A3 rows: 3002 scalar                                               0         0  PASS
+A3 rows: 3 array                                                   0         0  PASS
+tape: reset leaves only the sentinel                               0         0  PASS
+
+3 · Chapter Three's posteriors: Labs B1-B3, against the hand gradients
+B1 GARCH: log posterior = .garch.lg                                0     1e-09  PASS
+B1 GARCH: gradient = .garch.lg, relative                 3.07303e-14     1e-12  PASS
+B1 GARCH: at a second point                             2.015524e-14     1e-12  PASS
+B1 GARCH: tape against central differences              2.923458e-08     1e-05  PASS
+B1 GARCH unrolled = one lr row, relative                3.392087e-14     1e-12  PASS
+B1 rows: 50 with lr                                                0         0  PASS
+B1 rows: 20038 unrolled                                            0         0  PASS
+B2 factor model: log posterior = .mf.lg, relative       1.222118e-15     1e-12  PASS
+B2 factor model: 360 partials = .mf.lg, relative        2.396665e-15     1e-12  PASS
+B2 rows: 50                                                        0         0  PASS
+B3 NUTS on the tape: no divergences                                0         0  PASS
+B3 NUTS on the tape: acceptance near 0.8, |a-0.8|         0.09450337      0.15  PASS
+B3 gradient at the last draw = hand, relative           2.353673e-14     1e-12  PASS
+B3 posterior a+b in (0.9, 1)                                       0         0  PASS
+
+4 · risk: Labs C1-C2, against bump-and-revalue and the closed form
+C1 closed form: delta 0.598706                           2.56458e-08     1e-06  PASS
+C1 closed form: vega 38.6668                            1.680285e-06    0.0001  PASS
+C1 closed form: rho 50.4572                             5.803055e-06    0.0001  PASS
+C1 Greeks = bump on the same draws, relative            4.848019e-05    0.0001  PASS
+C1 Greeks vs closed form, largest |rel| (MC error)      0.0009290398      0.03  PASS
+C1 rows: 28                                                        0         0  PASS
+C2 twenty deltas = forty bumped prices                  8.054084e-07     1e-05  PASS
+C2 deltas all positive, sum in (0.4, 0.8)                          0         0  PASS
+C2 rows: 13                                                        0         0  PASS
+
+61/61 PASS

@@ -40,11 +40,26 @@ tBcA:{[t] sm ml[ix[t;0];ex ix[t;1 2 3]]}                               / an atom
 tBcV:{[t] sm ml[ix[t;0 1];(1 2 3f;4 5 6f)]}                            / a vector against a matrix's rows
 tBcM:{[t] sm ex ml[.1;ad[ix[t;0 1];rs[ix[t;0 1 2 3 4 5];2 3]]]}        / a node vector against a node matrix
 tSmM:{[t] sm pw[rs[t;3 2];2f]}                                         / sum of a matrix
+/ the engine's edges: a reshape that changes the count, a constant output, a vector output, an overflow
+tRsBad:{[t] sm rs[t;2 2]}                                              / 6 elements into 4: must be refused
+tVec:{[t] ex t}                                                        / a vector output
+tOvf:{[t] dv[1f;ex ix[t;0]]}                                           / 1/eᵗ as written: eᵗ overflows to ∞
+tNorm:{[t] rt sm ml[t;t]}                                              / ‖t‖: √ has an infinite slope at 0
 \d .
 
 th:0.7 1.3 0.4 2.1 0.9 1.6
 .t.head "1 · one rule per verb: tape against central differences, relative error"
 {.t.run["rule ",string x;{[f;u] .ad.check[f;th]}[.am x];1e-6]} each `tAd`tSb`tMl`tDv`tNg`tEx`tLn`tRt`tPw`tIx`tMmMM`tMmMV`tMmVM`tMmVV`tCat`tRl`tLr`tBcA`tBcV`tBcM`tSmM;
+
+/ ======================= 1b · the engine's edges =======================
+.t.head "1b · the engine's edges: reshape, constant and vector outputs, overflow"
+.t.run["rs refuses a shape with the wrong count";{r:@[.ad.lg[.am.tRsBad];th;{`refused}]; $[`refused~r;0f;1f]};0];
+.t.run["constant output: its value, a zero gradient";{a:.ad.lg[{[t] 5f};1 2f]; (abs a[0]-5f)+sum abs a 1};0];
+.t.run["vector output, unit seed: gradient of the sum";{v:0.1 0.2 0.3; max abs last[.ad.lg[.am.tVec;v]]-exp v};1e-15];
+.t.run["vector output, seed s: s times the Jacobian";{v:0.1 0.2 0.3; s:1 -2 0.5; max abs last[.ad.vjp[.am.tVec;v;s]]-s*exp v};1e-15];
+.t.run["overflow: 1/exp t at t=1000, gradient 0 not null";{g:first last .ad.lg[.am.tOvf;enlist 1000f]; $[null g;1f;abs g]};0];
+.t.run["norm at (3,4): gradient (0.6, 0.8)";{max abs last[.ad.lg[.am.tNorm;3 4f]]-0.6 0.8};1e-15];
+.t.run["norm at the origin: gradient null, as in JAX";{$[all null last .ad.lg[.am.tNorm;0 0f];0f;1f]};0];
 
 / ======================= 2 · the mechanics: Labs A1–A3 =======================
 .t.head "2 · the mechanics: Labs A1-A3"
