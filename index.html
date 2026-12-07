@@ -293,8 +293,8 @@ table.num td:first-child{font-family:var(--sans);font-size:12.5px}
   <div><h4><a href="#intro">Why a Tape</a></h4><ol><li><a href="#i-buys"><span class="tn">1</span>What a Gradient Buys</a></li><li><a href="#i-three"><span class="tn">2</span>Three Ways to a Derivative</a></li><li><a href="#i-modes"><span class="tn">3</span>Forward and Reverse</a></li><li><a href="#i-verbs"><span class="tn">4</span>Verbs, Not Operators</a></li><li><a href="#i-arrays"><span class="tn">5</span>Arrays, Not Scalars</a></li><li><a href="#i-add"><span class="tn">6</span>Blame That Adds</a></li><li><a href="#i-loops"><span class="tn">7</span>Loops and Kinks</a></li><li><a href="#i-price"><span class="tn">8</span>The Price</a></li><li><a href="#i-check"><span class="tn">9</span>Checked Three Ways</a></li></ol></div>
   <div><h4><a href="#vocab">Interlude: The Vocabulary</a></h4><ol><li><a href="#vocab"><span class="tn">·</span>Fifteen terms</a></li></ol></div>
   <div><h4><a href="#algorithm">The Algorithm</a></h4><ol><li><a href="#pseudo"><span class="tn">⇆</span>Pseudo-code ↔ q</a></li><li><a href="#rules"><span class="tn">∂</span>The Rules, as Calculus</a></li><li><a href="#pykx"><span class="tn">⇄</span>Checked from Python</a></li></ol></div>
-  <div><h4><a href="#source">The Source</a></h4><ol><li><a href="#src-ad">ad.q</a></li><li><a href="#src-am">admodels.q</a></li><li><a href="#src-check">ad_check.py</a></li><li><a href="#src-mirror">ad_mirror.py</a></li></ol></div>
-  <div><h4><a href="#run">Run It</a></h4><ol><li><a href="#step-01"><span class="tn">01</span>Check q</a></li><li><a href="#step-02"><span class="tn">02</span>The Files</a></li><li><a href="#step-03"><span class="tn">03</span>Load</a></li><li><a href="#step-04"><span class="tn">04</span>A Gradient, Checked</a></li><li><a href="#step-05"><span class="tn">05</span>Into a Sampler</a></li><li><a href="#step-06"><span class="tn">06</span>Check from Python</a></li></ol></div>
+  <div><h4><a href="#source">The Source</a></h4><ol><li><a href="#src-ad">ad.q</a></li><li><a href="#src-am">admodels.q</a></li><li><a href="#src-dump">dump.q</a></li><li><a href="#src-check">ad_check.py</a></li><li><a href="#src-mirror">ad_mirror.py</a></li></ol></div>
+  <div><h4><a href="#run">Run It</a></h4><ol><li><a href="#step-01"><span class="tn">01</span>Check q</a></li><li><a href="#step-02"><span class="tn">02</span>The Files</a></li><li><a href="#step-03"><span class="tn">03</span>Load</a></li><li><a href="#step-04"><span class="tn">04</span>A Gradient, Checked</a></li><li><a href="#step-05"><span class="tn">05</span>Into a Sampler</a></li><li><a href="#step-06"><span class="tn">06</span>Check from Python</a></li><li><a href="#step-07"><span class="tn">07</span>Run the Tests</a></li></ol></div>
   <div class="toc-labs"><h4><a href="#labs">Labs</a></h4><ol>
     <li><a href="#lab-a1"><span class="tn">A1</span>The Tape, Read Aloud</a></li>
     <li><a href="#lab-a2"><span class="tn">A2</span>Blame That Adds</a></li>
@@ -479,7 +479,7 @@ report('B1 GARCH, gradient vs JAX', g, jax.grad(garch)(th), 1e-12)</pre></div>
 <!-- ───────────── SOURCE ───────────── -->
 <section class="part" id="source">
   <h2>The Source</h2>
-  <p class="lead">Two q files are new. <code>ad.q</code> is the engine — the tape, seventeen verbs, seventeen rules, the backward pass and the checks — in the <code>.ad</code> namespace. <code>admodels.q</code> writes every lab's function in those verbs, in <code>.am</code>, beside the closed forms it is checked against. Chapter Three's <code>mcmc.q</code>, <code>gibbs.q</code>, <code>grad.q</code> and <code>models.q</code> are copied in unchanged, for their data, their hand gradients and their samplers.</p>
+  <p class="lead">Two q files are new. <code>ad.q</code> is the engine — the tape, seventeen verbs, seventeen rules, the backward pass and the checks — in the <code>.ad</code> namespace. <code>admodels.q</code> writes every lab's function in those verbs, in <code>.am</code>, beside the closed forms it is checked against. <code>dump.q</code> is the tests: fifty-four of them, every rule and every lab, PASS or FAIL. Chapter Three's <code>mcmc.q</code>, <code>gibbs.q</code>, <code>grad.q</code> and <code>models.q</code> are copied in unchanged, for their data, their hand gradients and their samplers.</p>
   <button class="expandbtn" id="expandbtn" type="button">Expand all files</button>
   <div class="srcfiles">
     <details class="srcfile" id="src-ad">
@@ -640,6 +640,113 @@ basket:{[w;K;T;r;G;t] ml[exp neg r*T;dv[sm rl sb[mm[w;ml[t;G]];K];count first G]
 / bump and revalue, the way it is done without an adjoint: 2d prices for d deltas
 bump:{[f;th;h] {[f;th;h;j] e:h*j=til count th; ((f th+e)-f th-e)%2*h}[f;th;h] each til count th}
 \d .</pre></div></div>
+    </details>
+    <details class="srcfile" id="src-dump">
+      <summary><span class="fn">dump.q</span><span class="role">the tests: every rule, every lab, against its answer key</span><span class="lc">103 lines</span></summary>
+      <div class="body"><div class="desc">Loads <code>admodels.q</code>. One line per test, PASS or FAIL, and <code>dumpResults.txt</code>. A q error inside a test is caught and reported as a FAIL with its message.</div>
+        <div class="code"><pre>/ dump.q — the tests. Every verb's rule against central differences, then every lab against its answer key:
+/ the exact derivative, Chapter Three's hand gradient, bump-and-revalue on the same draws, the closed form,
+/ and a short NUTS run on the tape's gradient. One line per test, PASS or FAIL; dumpResults.txt keeps them.
+/ Run: q dump.q        (loads admodels.q, which loads ad.q and Chapter Three's models.q)
+if[not `am in key `; system"l admodels.q"];
+\S 42
+
+/ ======================= the harness =======================
+/ .t.run[name;f;tol]: f is niladic and returns an error measure; PASS when it is at most tol. An error in f is a FAIL
+.t.R:([] test:`symbol$(); err:`float$(); tol:`float$(); pass:`boolean$(); msg:`symbol$());
+.t.L:();
+.t.run:{[name;f;tol] r:.[{(1b;x[])};enlist f;{(0b;x)}]; e:$[r 0;"f"$r 1;0w]; p:e&lt;=tol;
+  `.t.R insert (`$name;e;"f"$tol;p;`$$[r 0;"";r 1]);
+  s:(56$name),(-12$string e),(-10$string "f"$tol),"  ",$[p;"PASS";"FAIL"],$[r 0;"";"  '",r 1];
+  .t.L,:enlist s; -1 s;}
+.t.head:{-1 ""; -1 x; .t.L,:("";x);}
+.t.rel:{[a;b] max abs raze[a-b]%1f|abs raze b}                          / relative to max(1, |b|)
+
+/ ======================= 1 · one rule per verb, against central differences =======================
+/ Each function returns a scalar node; .ad.check[f;θ] is the largest relative error, tape against differences.
+\d .am
+tAd:{[t] sm ml[ad[t;3f];ad[t;t]]}
+tSb:{[t] sm ml[sb[t;1f];sb[2f;t]]}
+tMl:{[t] sm ml[t;ml[t;t]]}
+tDv:{[t] sm dv[ml[t;t];ad[t;1f]]}
+tNg:{[t] sm ml[ng t;t]}
+tEx:{[t] sm ex ml[.5;t]}
+tLn:{[t] sm ml[t;ln t]}
+tRt:{[t] sm ml[t;rt t]}
+tPw:{[t] sm pw[t;2.5]}
+tIx:{[t] sm ml[ix[t;0 2 2];ix[t;1 3 3]]}                               / repeated indices must add
+tMmMM:{[t] M:rs[t;2 3]; sm mm[M;fl M]}                                 / matrix · matrix, with rs and fl
+tMmMV:{[t] M:rs[t;2 3]; sm ex mm[M;ix[t;0 1 2]]}                       / matrix · vector
+tMmVM:{[t] M:rs[t;2 3]; sm ex ml[.1;mm[ix[t;4 5];M]]}                  / vector · matrix
+tMmVV:{[t] mm[t;ex t]}                                                 / vector · vector: a dot product
+tCat:{[t] sm ml[cat[ix[t;0];ix[t;1 2]];ix[t;3 4 5]]}                   / an atom joined to a vector
+tRl:{[t] sm ml[t;rl sb[t;1f]]}                                         / the kink at 1 is away from θ
+tLr:{[t] x:ix[t;1 2 3 4 5]; sm ml[lr[ml[.5;ix[t;0]];x];x]}             / the recursion, b = θ0/2
+tBcA:{[t] sm ml[ix[t;0];ex ix[t;1 2 3]]}                               / an atom against a vector
+tBcV:{[t] sm ml[ix[t;0 1];(1 2 3f;4 5 6f)]}                            / a vector against a matrix's rows
+tBcM:{[t] sm ex ml[.1;ad[ix[t;0 1];rs[ix[t;0 1 2 3 4 5];2 3]]]}        / a node vector against a node matrix
+tSmM:{[t] sm pw[rs[t;3 2];2f]}                                         / sum of a matrix
+\d .
+
+th:0.7 1.3 0.4 2.1 0.9 1.6
+.t.head "1 · one rule per verb: tape against central differences, relative error"
+{.t.run["rule ",string x;{[f;u] .ad.check[f;th]}[.am x];1e-6]} each `tAd`tSb`tMl`tDv`tNg`tEx`tLn`tRt`tPw`tIx`tMmMM`tMmMV`tMmVM`tMmVV`tCat`tRl`tLr`tBcA`tBcV`tBcM`tSmM;
+
+/ ======================= 2 · the mechanics: Labs A1–A3 =======================
+.t.head "2 · the mechanics: Labs A1-A3"
+.t.run["A1 toy: value 3.297443";{abs first[.ad.lg[.am.toy;2 0.5]]-log[1f]+2*exp .5};1e-12];
+.t.run["A1 toy: gradient = 1/x+e^y, 1/y+x e^y";{max abs last[.ad.lg[.am.toy;2 0.5]]-((1%2)+exp .5;(1%.5)+2*exp .5)};1e-12];
+.t.run["A1 toy: eight rows on the tape";{.ad.lg[.am.toy;2 0.5]; abs .ad.n[]-8};0];
+.t.run["A1 toy: tape against central differences";{.ad.check[.am.toy;2 0.5]};1e-8];
+.t.run["A2 cube: 3x^2 at 1.5 = 6.75";{abs first[last .ad.lg[.am.cube;enlist 1.5]]-6.75};1e-12];
+xs:1000?1f
+.t.run["A3 scalar and array tapes: same gradient";{max abs last[.ad.lg[.am.sqS;xs]]-last .ad.lg[.am.sqV;xs]};1e-12];
+.t.run["A3 array gradient = 2x";{max abs last[.ad.lg[.am.sqV;xs]]-2*xs};0];
+.t.run["A3 rows: 3002 scalar";{.ad.lg[.am.sqS;xs]; abs .ad.n[]-3002};0];
+.t.run["A3 rows: 3 array";{.ad.lg[.am.sqV;xs]; abs .ad.n[]-3};0];
+.t.run["tape: reset leaves only the sentinel";{.ad.reset[]; abs .ad.n[]};0];
+
+/ ======================= 3 · Chapter Three without the hand: Labs B1–B3 =======================
+.t.head "3 · Chapter Three's posteriors: Labs B1-B3, against the hand gradients"
+r:.sim.garch[0.05;0.08;0.90;2000]; r-:avg r; thg:.garch.th[0.1;0.1;0.8]
+.t.run["B1 GARCH: log posterior = .garch.lg";{abs first[.ad.lg[.am.garch r;thg]]-first .garch.lg[r;thg]};1e-9];
+.t.run["B1 GARCH: gradient = .garch.lg, relative";{.t.rel[last .ad.lg[.am.garch r;thg];last .garch.lg[r;thg]]};1e-12];
+.t.run["B1 GARCH: at a second point";{p:thg+0.2 -0.3 0.5; .t.rel[last .ad.lg[.am.garch r;p];last .garch.lg[r;p]]};1e-12];
+.t.run["B1 GARCH: tape against central differences";{.ad.check[.am.garch r;thg]};1e-5];
+.t.run["B1 GARCH unrolled = one lr row, relative";{.t.rel[last .ad.lg[.am.garchS r;thg];last .ad.lg[.am.garch r;thg]]};1e-12];
+.t.run["B1 rows: 50 with lr";{.ad.lg[.am.garch r;thg]; abs .ad.n[]-50};0];
+.t.run["B1 rows: 20038 unrolled";{.ad.lg[.am.garchS r;thg]; abs .ad.n[]-20038};0];
+d:.sim.fac[50;5;500]; thm:.mf.th0[50;5]+0.1*.mc.nrm 360
+.t.run["B2 factor model: log posterior = .mf.lg, relative";{.t.rel[first .ad.lg[.am.mf[d`F;d`R];thm];first .mf.lg[d`F;d`R;thm]]};1e-12];
+.t.run["B2 factor model: 360 partials = .mf.lg, relative";{.t.rel[last .ad.lg[.am.mf[d`F;d`R];thm];last .mf.lg[d`F;d`R;thm]]};1e-12];
+.t.run["B2 rows: 50";{.ad.lg[.am.mf[d`F;d`R];thm]; abs .ad.n[]-50};0];
+g:.ad.lg[.am.garch r]
+c:.hm.sample[.hm.kNuts[g;10];g;0.8;thg;300;300]
+.t.run["B3 NUTS on the tape: no divergences";{"f"$sum c`div};0];
+.t.run["B3 NUTS on the tape: acceptance near 0.8, |a-0.8|";{abs 0.8-avg c`a};0.15];
+.t.run["B3 gradient at the last draw = hand, relative";{p:last c`draws; .t.rel[last g p;last .garch.lg[r;p]]};1e-12];
+.t.run["B3 posterior a+b in (0.9, 1)";{p:avg sum each 1_'.garch.wab each c`draws; $[(p&gt;0.9)&amp;p&lt;1;0f;1f]};0];
+
+/ ======================= 4 · risk: Labs C1–C2 =======================
+.t.head "4 · risk: Labs C1-C2, against bump-and-revalue and the closed form"
+.t.run["C1 closed form: delta 0.598706";{abs first[.am.bsg[100f;100f;1f;0.03;0.2]]-0.5987063};1e-6];
+.t.run["C1 closed form: vega 38.6668";{abs .am.bsg[100f;100f;1f;0.03;0.2][1]-38.66681};1e-4];
+.t.run["C1 closed form: rho 50.4572";{abs last[.am.bsg[100f;100f;1f;0.03;0.2]]-50.45723};1e-4];
+zn:.mc.nrm 100000; thb:100 0.2 0.03
+.t.run["C1 Greeks = bump on the same draws, relative";{.t.rel[last .ad.lg[.am.bs[100f;1f;zn];thb];.am.bump[.ad.val .am.bs[100f;1f;zn];thb;1e-4]]};1e-4];  / the bump is O(h) off at the strike: paths that cross it
+.t.run["C1 Greeks vs closed form, largest |rel| (MC error)";{a:last .ad.lg[.am.bs[100f;1f;zn];thb]; c:.am.bsg[100f;100f;1f;0.03;0.2]; max abs (a-c)%c};0.03];
+.t.run["C1 rows: 28";{.ad.lg[.am.bs[100f;1f;zn];thb]; abs .ad.n[]-28};0];
+G:.am.bkData[20;50000;0.3;1f;0.03]; f:.am.basket[20#0.05;100f;1f;0.03;G]; S:20#100f
+.t.run["C2 twenty deltas = forty bumped prices";{max abs last[.ad.lg[f;S]]-.am.bump[.ad.val f;S;0.01]};1e-5];
+.t.run["C2 deltas all positive, sum in (0.4, 0.8)";{d2:last .ad.lg[f;S]; s:sum d2; $[(all d2&gt;0)&amp;(s&gt;0.4)&amp;s&lt;0.8;0f;1f]};0];
+.t.run["C2 rows: 13";{.ad.lg[f;S]; abs .ad.n[]-13};0];
+
+/ ======================= summary =======================
+n:count .t.R; k:sum .t.R`pass
+-1 ""; -1 s:(string k),"/",(string n)," PASS"; .t.L,:("";s);
+if[k&lt;n; -1 "FAILED:"; show select test,err,tol,msg from .t.R where not pass];
+`:dumpResults.txt 0: .t.L;
+-1 "written: dumpResults.txt";</pre></div></div>
     </details>
     <details class="srcfile" id="src-check">
       <summary><span class="fn">ad_check.py</span><span class="role">every gradient against JAX, through PyKX</span><span class="lc">59 lines</span></summary>
@@ -856,6 +963,7 @@ $ git restore --source=FETCH_HEAD mcmc.q gibbs.q grad.q models.q</pre></div>
       <div class="code"><pre data-lang="sh">autodiff-q/
   ad.q            / the tape, .ad
   admodels.q      / the labs, .am
+  dump.q          / the tests: 54, PASS or FAIL
   mcmc.q          / MCMC Chapter One, unchanged
   gibbs.q         / Chapter Two, unchanged
   grad.q          / Chapter Three's samplers, .hm
@@ -892,6 +1000,12 @@ q).gb.summ[`omega`a`b;.garch.wab each c`draws]</pre></div>
 $ python3 ad_check.py             / every line ends PASS
 $ python3 -c "import ad_mirror"   / NumPy only</pre></div>
     </div>
+    <div class="step" id="step-07">
+      <h3><span class="n">07</span>Run the Tests</h3>
+      <p>Every rule against central differences; every lab against its hand gradient, bump-and-revalue or closed form; a short NUTS run on the tape.</p>
+      <div class="code"><pre data-lang="sh">$ cd ~/Code/autodiff-q
+$ q dump.q                        / 54/54 PASS, and dumpResults.txt</pre></div>
+    </div>
   </div>
 </section>
 
@@ -899,7 +1013,8 @@ $ python3 -c "import ad_mirror"   / NumPy only</pre></div>
 <section class="part" id="labs">
   <h2>Labs</h2>
   <p class="lead">Each lab is a question and the q that answers it: what to look at on the left, what to run on the right, in a q session that has loaded <code>admodels.q</code>. Errors are the largest absolute difference unless marked relative, which means relative to max(1, |·|).</p>
-  <p class="warn"><b>How these figures were made.</b> No figure on this page has yet come from q. Each was computed by <code>ad_mirror.py</code>, the NumPy transcription of <code>ad.q</code>, on NumPy's random numbers with seed 42. Figures that depend only on arithmetic — row counts, closed forms, agreement to rounding — carry over to q unchanged. Figures that depend on the draws — the GARCH gradient's value, the Monte Carlo Greeks — will move with q's own random numbers. Run each lab and replace them.</p>
+  <p class="notice"><b>Tested in q.</b> <code>dump.q</code> passes all 54 tests under KDB-X 5.0: every rule against central differences to below 10<sup>−9</sup>, Chapter Three's hand gradients matched to 3 × 10<sup>−14</sup> (GARCH) and 2 × 10<sup>−15</sup> (the factor model), every row count as quoted, the tape inside NUTS with no divergences.</p>
+  <p class="warn"><b>How the quoted figures were made.</b> The numbers quoted in the labs below were computed by <code>ad_mirror.py</code>, the NumPy transcription of <code>ad.q</code>, on NumPy's random numbers with seed 42. Figures that depend only on arithmetic — row counts, closed forms, agreement to rounding — carry over to q unchanged. Figures that depend on the draws — the GARCH gradient's value, the Monte Carlo Greeks — will move with q's own random numbers. Run each lab and replace them.</p>
 
   <h3 id="labs-a" style="margin-top:28px"><span class="n">A</span>The Mechanics</h3>
 
@@ -1025,7 +1140,7 @@ q)z:last c`draws; max abs (last g z)-last .garch.lg[r;z]</pre></div>
       <h3><span class="n">C1</span>Greeks by Adjoint</h3>
       <div class="where">Run in <span class="tag tsh">Q</span></div>
       <p>A one-year at-the-money call, S<sub>0</sub> = K = 100, σ = 20%, r = 3%, priced by Monte Carlo on 100,000 normals: S<sub>T</sub> = S<sub>0</sub>e<sup>(r−σ²/2)T + σ√T z</sup>, price e<sup>−rT</sup> mean max(S<sub>T</sub> − K, 0). θ = (S<sub>0</sub>, σ, r): one backward pass gives delta, vega and rho — the pathwise estimators, by construction on the same draws. Against them: bump-and-revalue on the same draws, and the Black–Scholes closed form.</p>
-      <p class="notice">Expected: tape and bump agree to 10<sup>−6</sup> relative — the same estimator, one exact and one approximate. Against the closed form, Δ 0.5987, vega 38.67, ρ 50.46: here 0.5936, 38.44, 50.02, with standard errors 0.0019, 0.24 and 0.15 — Monte Carlo error, not tape error. 28 rows.</p>
+      <p class="notice">Expected: tape and bump agree to 10<sup>−6</sup>–10<sup>−4</sup> relative — the same estimator, one exact and one approximate; the bump's error is the paths it pushes across the strike. Against the closed form, Δ 0.5987, vega 38.67, ρ 50.46: here 0.5936, 38.44, 50.02, with standard errors 0.0019, 0.24 and 0.15 — Monte Carlo error, not tape error. 28 rows.</p>
     </div>
     <div class="cmds">
       <div class="code"><pre>q)z:.mc.nrm 100000; th:100 0.2 0.03
