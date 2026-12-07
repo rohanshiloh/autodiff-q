@@ -1,0 +1,10 @@
+# MCMC Chapter Three's engine and models — fetched from rohanshiloh/mcmc-gradients, never committed here
+mcmc.q
+gibbs.q
+grad.q
+models.q
+
+# local clutter
+.DS_Store
+__pycache__/
+*.pyc

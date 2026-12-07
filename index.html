@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Automatic Differentiation — Gradients from q/KDB+ Code · The Tape</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,500;1,500;1,600&family=Schibsted+Grotesk:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one sheet with wide margins. Overview (diagram + tables) → Run it (two columns) → Benchmarks → Labs (notes left, commands right) → Production → References */
+:root{
+  --bg:#eceff3; --sheet:#ffffff; --fg:#18212b; --muted:#5f6c7a; --line:#dfe4ea;
+  --accent:#1d5c9e; --s0:#1d5c9e; --s1:#9a3a8a; --sh:#18808a; --sig:#b5651d;
+  --s0-bg:#eef4fb; --s1-bg:#f8eef6; --code-bg:#f2f5f8; --ok:#1e7a4c; --ok-bg:#e3f3ea; --bad:#b3261e; --bad-bg:#fbe9e7;
+  --display:"EB Garamond","Hoefler Text",Baskerville,Georgia,serif;
+  --sans:"Schibsted Grotesk",-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0e1319; --sheet:#161d26; --fg:#e3e8ee; --muted:#93a0b0; --line:#28323e;
+  --accent:#7aaeea; --s0:#7aaeea; --s1:#d88bcb; --sh:#5cc4cc; --sig:#e3a15e;
+  --s0-bg:#18263a; --s1-bg:#2a1b29; --code-bg:#10161d; --ok:#5ccf95; --ok-bg:#163326; --bad:#f2867c; --bad-bg:#3a1c1a; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0e1319; --sheet:#161d26; --fg:#e3e8ee; --muted:#93a0b0; --line:#28323e;
+  --accent:#7aaeea; --s0:#7aaeea; --s1:#d88bcb; --sh:#5cc4cc; --sig:#e3a15e;
+  --s0-bg:#18263a; --s1-bg:#2a1b29; --code-bg:#10161d; --ok:#5ccf95; --ok-bg:#163326; --bad:#f2867c; --bad-bg:#3a1c1a; color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font-family:var(--sans);font-size:14px;line-height:1.55;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px}
+.sheet{max-width:1080px;margin:0 auto;background:var(--sheet);border:1px solid var(--line);border-radius:4px;
+  padding:48px 60px 44px;display:flex;flex-direction:column;gap:34px}
+header{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;border-bottom:1px solid var(--line);padding-bottom:18px}
+h1{font-family:var(--display);font-style:italic;font-weight:600;font-size:60px;line-height:1;margin:0;letter-spacing:-.01em}
+.meta{font-family:var(--mono);font-size:12px;color:var(--muted);text-align:right}
+.abstract{font-family:var(--display);font-size:18px;line-height:1.5;max-width:74ch;margin:-12px 0 0}
+.part{display:flex;flex-direction:column;gap:18px}
+.part>h2{font-family:var(--display);font-style:italic;font-weight:600;font-size:30px;margin:0;border-bottom:1px solid var(--line);padding-bottom:6px;text-wrap:balance}
+h3{font-family:var(--display);font-style:italic;font-weight:500;font-size:22px;margin:0;display:flex;gap:10px;align-items:baseline}
+h3 .n{font-family:var(--mono);font-style:normal;font-size:12px;font-weight:500;color:var(--accent);letter-spacing:.04em}
+p{margin:0;color:var(--muted)}
+p.lead{color:var(--fg);max-width:78ch}
+b{color:var(--fg);font-weight:600}
+code{font-family:var(--mono);font-size:.86em}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:28px 48px}
+.col,.step{display:flex;flex-direction:column;gap:10px;min-width:0}
+.col{gap:24px}
+.code{position:relative;background:var(--code-bg);border:1px solid var(--line);border-radius:4px;min-width:0}
+.code pre{margin:0;padding:10px 64px 10px 12px;overflow-x:auto;font-family:var(--mono);font-size:12px;line-height:1.65}
+.code pre.tall{max-height:360px}
+.code button{position:absolute;top:6px;right:6px;font:500 10.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;
+  background:var(--sheet);color:var(--accent);border:1px solid var(--line);border-radius:3px;padding:2px 7px;cursor:pointer}
+.code button:focus-visible,summary:focus-visible{outline:2px solid var(--accent)}
+.c{color:var(--muted)}
+tr.expl td{background:color-mix(in srgb,var(--s1) 10%,transparent)}
+.charts .fig svg{min-width:300px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(440px,1fr));gap:22px 32px;margin:12px 0}.charts figure{margin:0;min-width:0}
+.code .k{color:var(--s0);font-weight:600}.code .y{color:var(--s1)}.code .s{color:var(--ok)}.code .d{color:var(--sig)}.code .z{color:var(--sh)}.code .p{color:var(--muted)}
+details summary{cursor:pointer;color:var(--accent);font-size:12.5px;font-weight:500}
+details[open] summary{margin-bottom:8px}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:top}
+th{font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:600}
+td.p{font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--accent)}
+figure{margin:0;min-width:0;display:flex;flex-direction:column;gap:10px}
+.fig{overflow-x:auto}
+.fig svg{display:block;width:100%;min-width:720px;height:auto;color:var(--fg)}
+.fig svg.strip{min-width:480px}
+.fig svg.card{min-width:420px}
+figcaption{font-size:12.5px;color:var(--muted);max-width:90ch}
+.shard-note{background:var(--s0-bg);border-left:3px solid var(--s0);padding:14px 18px;display:flex;flex-direction:column;gap:6px;border-radius:0 4px 4px 0}
+.shard-note p{color:var(--fg)}
+.lab{display:grid;grid-template-columns:300px 1fr;gap:16px 36px;padding-top:20px;border-top:1px solid var(--line)}
+.lab:first-of-type{border-top:0;padding-top:0}
+.notes{display:flex;flex-direction:column;gap:10px;min-width:0}
+.cmds{display:flex;flex-direction:column;gap:10px;min-width:0}
+.where{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:11px;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+.where .tag{text-transform:none;letter-spacing:0;padding:1px 6px}
+.notice{font-size:13px;color:var(--fg);border-left:2px solid var(--ok);padding-left:10px}
+.warn{font-size:13px;color:var(--fg);border-left:2px solid var(--sig);padding-left:10px}
+ol.seq{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:4px;color:var(--fg);font-size:13px}
+ol.seq li::marker{font-family:var(--mono);color:var(--accent);font-size:11px}
+.span{grid-column:1/-1}
+.tree td{white-space:normal}
+.tree td:first-child{font-family:var(--mono);font-size:12px;white-space:nowrap;color:var(--fg)}
+.tree td .g{color:var(--muted)}
+.tag{font-family:var(--mono);font-size:11px;font-weight:500;padding:2px 6px;text-align:center;border-radius:3px;height:fit-content;border:1px solid currentColor}
+.t0{color:var(--s0)} .t1{color:var(--s1)} .tsh{color:var(--sh)} .tsig{color:var(--sig)} .tany{color:var(--muted)}
+.tradeoffs{display:flex;flex-direction:column;gap:12px}
+.tradeoffs h4{font-family:var(--display);font-style:italic;font-weight:600;font-size:19px;margin:0}
+.tradeoffs ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:8px;color:var(--fg)}
+.tradeoffs li span{display:block;color:var(--muted);font-size:12.5px}
+.to-good,.to-bad{gap:10px!important;padding:14px 18px;border-radius:4px}
+.notes a{color:var(--accent)}
+.beyond td{white-space:normal;min-width:120px}
+.beyond td:first-child{font-weight:600;white-space:nowrap;min-width:0}
+.chip{font-family:var(--mono);font-size:10.5px;padding:1px 7px;border-radius:9px}
+.chip.yes{background:var(--ok-bg);color:var(--ok)} .chip.no{background:var(--code-bg);color:var(--muted);border:1px solid var(--line)}
+.logmodes{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.logmodes>div{background:var(--code-bg);border:1px solid var(--line);border-radius:4px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.logmodes h4{margin:0;font-family:var(--mono);font-size:12px;color:var(--accent);font-weight:500;letter-spacing:.04em}
+.logmodes pre{margin:0;font-family:var(--mono);font-size:11.5px;line-height:1.5;color:var(--fg);overflow-x:auto}
+.logmodes p{font-size:12px}
+.step .lead a,.notes a{color:var(--accent)}
+@media (max-width:860px){.logmodes{grid-template-columns:1fr}}
+.toc{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:20px 28px;border:1px solid var(--line);border-radius:4px;padding:18px 22px;background:var(--code-bg)}
+.toc h4{margin:0 0 6px;font-family:var(--display);font-style:italic;font-weight:600;font-size:18px}
+.toc h4 a{color:var(--fg);text-decoration:none}
+.toc ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.toc li a{color:var(--muted);text-decoration:none;font-size:12.5px;display:flex;gap:8px;line-height:1.4}
+.toc li a:hover,.toc li a:focus-visible{color:var(--accent);text-decoration:underline}
+.toc .tn{font-family:var(--mono);font-size:11px;color:var(--accent);min-width:22px;flex:none;padding-top:1px}
+[id]{scroll-margin-top:16px}
+@media (max-width:860px){.toc{grid-template-columns:1fr 1fr}}
+@media (max-width:520px){.toc{grid-template-columns:1fr}}
+:root{--s0-strong:#1d5c9e;--sig-strong:#9c5414;--sh-strong:#146d76;--ok-strong:#1e7a4c;--bad-strong:#b3261e;--on-strong:#ffffff}
+.shard-note{--bar:var(--s0-strong);border-left:3px solid var(--bar)!important;overflow:hidden}
+.note-title{margin:-14px -18px 6px;padding:8px 18px;background:var(--bar);color:var(--on-strong);font-family:var(--display);font-style:italic;font-weight:600;font-size:19px;line-height:1.2;letter-spacing:.005em}
+.note-title code{color:var(--on-strong)}
+h1,.part>h2,h3,h4,.toc h4,.note-title,.tradeoffs h4,.logmodes h4{font-variant-caps:small-caps;font-feature-settings:"smcp" 1,"c2sc" 0;font-style:normal!important;letter-spacing:.035em}
+h1{letter-spacing:.02em}
+svg text[font-style="italic"]{font-variant-caps:small-caps;font-style:normal;letter-spacing:.03em}
+h3 .n,.logmodes h4{font-variant-caps:normal;font-feature-settings:normal;letter-spacing:.04em}
+:root{--sage:#5f7a5c;--rose:#a35d6a;--lav:#6d6597;--apricot:#a3653a;--euc:#4d7775;--mauve:#7e5a7e;--sage-t:#eef2ec;--rose-t:#f7ecee;--lav-t:#efedf6;--apricot-t:#f8efe6;--euc-t:#eaf2f1;--mauve-t:#f4ecf3;}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--sage-t:#1d251c;--rose-t:#2b1d21;--lav-t:#221f2e;--apricot-t:#2c2219;--euc-t:#1a2625;--mauve-t:#271d27;}}
+:root[data-theme="dark"]{--sage-t:#1d251c;--rose-t:#2b1d21;--lav-t:#221f2e;--apricot-t:#2c2219;--euc-t:#1a2625;--mauve-t:#271d27;}
+#chained-note{--bar:var(--lav);background:var(--lav-t)!important}
+#signed-bps{--bar:var(--apricot);background:var(--apricot-t)!important}
+#internalise{--bar:var(--euc);background:var(--euc-t)!important}
+#bookstate{--bar:var(--mauve);background:var(--mauve-t)!important}
+#inband{--bar:var(--rose);background:var(--rose-t)!important}
+.to-good{background:var(--sage-t)!important;border-left:3px solid var(--sage)!important} .to-good h4{color:var(--sage)}
+.to-bad{background:var(--rose-t)!important;border-left:3px solid var(--rose)!important} .to-bad h4{color:var(--rose)}
+.to-good,.to-bad{display:flex;flex-direction:column}
+.to-good h4,.to-bad h4{margin:0 0 2px;font-family:var(--display);font-size:17px}
+.titleblock{display:flex;flex-direction:column;gap:6px}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.trilogy{font-size:13.5px;color:var(--muted);max-width:640px}
+.trilogy b{color:var(--fg)}
+.trilogy a,.mnote a,footer a{color:var(--accent)}
+.byline{font-family:var(--mono);font-size:13px;color:var(--muted);letter-spacing:.02em;user-select:all}
+.sheet{hyphens:auto;-webkit-hyphens:auto}
+.abstract,p,li,figcaption{text-align:justify;text-justify:inter-word}
+.toc li,td p,.byline,.meta{text-align:left}
+h1 .subtitle{display:block;font-size:.34em;margin-top:10px;color:var(--muted);letter-spacing:.04em;font-style:italic}
+footer{border-top:1px solid var(--line);padding-top:14px;font-size:12.5px;color:var(--muted)}
+footer .ok{color:var(--ok);font-weight:600}
+@media (max-width:860px){.cols,.lab{grid-template-columns:1fr}.sheet{padding:28px 20px}.meta{text-align:left}h1{font-size:42px}}
+.rules{display:grid;grid-template-columns:1fr 1fr;gap:16px 32px}
+.rule{display:flex;gap:14px;align-items:flex-start}
+.rule h4{margin:0 0 4px;font-family:var(--display);font-size:19px;font-weight:600}
+.rule p{margin:0}
+.rn{font-family:var(--display);font-size:30px;line-height:.95;color:var(--accent);min-width:34px;font-weight:600;font-variant-numeric:tabular-nums}
+.refs{display:flex;flex-direction:column;gap:14px}
+.refitem{display:grid;grid-template-columns:150px 1fr;gap:6px 18px;align-items:baseline}
+.refitem .rtag{font-family:var(--mono);font-size:11px;color:var(--accent);text-transform:uppercase;letter-spacing:.05em}
+.refitem a{color:var(--fg);border-bottom:1px solid var(--line);text-decoration:none;word-break:break-word}
+.refitem a:hover{border-bottom-color:var(--accent)}
+.refitem p{font-size:12.5px;margin-top:3px}
+@media (max-width:620px){.refitem{grid-template-columns:1fr}}
+.meta a{color:var(--accent);text-decoration:none;border-bottom:1px solid currentColor}
+.legend{display:flex;gap:16px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);font-family:var(--mono)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:16px;height:0;border-top-width:2px;border-top-style:solid;display:inline-block}
+.wide td{white-space:normal;vertical-align:top}
+.wide td:first-child{font-weight:600;white-space:nowrap}
+.wide code{font-size:11.5px;white-space:nowrap}
+.gloss{font-size:12px} .gloss th,.gloss td{padding:5px 7px}
+.gloss td:first-child{white-space:normal}
+.gloss td:nth-child(1){min-width:96px;width:11%} .gloss td:nth-child(2){min-width:170px;width:24%}
+.gloss td:nth-child(3){min-width:130px;width:18%} .gloss td:nth-child(4){min-width:150px;width:21%}
+.gloss td:nth-child(5){min-width:170px;width:26%}
+.gloss code{font-size:11px}
+.cheat{font-size:12px} .cheat th,.cheat td{padding:5px 7px}
+.cheat td:nth-child(1){min-width:104px;width:14%} .cheat td:nth-child(2){min-width:180px;width:27%}
+.cheat td:nth-child(3){min-width:140px;width:21%} .cheat td:nth-child(4){min-width:112px;width:16%}
+.cheat td:nth-child(5){min-width:140px;width:22%}
+.cheat td:nth-child(2){font-family:var(--mono);font-size:11.5px;color:var(--accent)}
+#nbbo{--bar:var(--rose);background:var(--rose-t)!important}
+.mistakes{display:grid;grid-template-columns:1fr 1fr;gap:16px 32px}
+.mistake{display:flex;gap:12px;align-items:flex-start}
+.mistake h4{margin:0 0 3px;font-family:var(--display);font-size:16.5px;font-weight:600;color:var(--rose)}
+.mistake p{margin:0;font-size:12.5px}
+.mistake .mn{font-family:var(--mono);font-size:12px;color:var(--rose);min-width:20px;flex:none;padding-top:3px;
+  font-variant-numeric:tabular-nums}
+@media (max-width:860px){.mistakes,.rules{grid-template-columns:1fr}}
+.companion{font-size:12.5px;color:var(--muted);border-left:2px solid var(--lav);padding-left:10px;max-width:640px}
+.companion a{color:var(--accent)}
+code,pre,th,h1,h2,h3,h4,.byline,.meta,.toc{hyphens:none;-webkit-hyphens:none}
+.themebtn,.expandbtn{font:inherit;font-size:11.5px;color:var(--muted);background:none;border:1px solid var(--line);border-radius:4px;padding:2px 8px;cursor:pointer}
+.themebtn:hover,.expandbtn:hover{color:var(--fg);border-color:var(--muted)}
+.themebtn:focus-visible,.expandbtn:focus-visible,.totop:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.expandbtn{margin:0 0 10px}
+.totop{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:5;font-size:11.5px;
+  color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:5px 11px;text-decoration:none;opacity:.9}
+.totop:hover{color:var(--fg)}
+@media print{.totop,.themebtn,.expandbtn,.copy{display:none!important}body{background:#fff}.sheet{border:0;box-shadow:none;max-width:none;margin:0;padding:0}
+  details.srcfile>.body{display:block}section{break-inside:auto}figure,.lab,.shard-note{break-inside:avoid}}
+/* source file panes */
+.srcfiles{display:flex;flex-direction:column;gap:10px}
+.srcfile{border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--sheet)}
+.srcfile>summary{list-style:none;cursor:pointer;padding:11px 14px;display:flex;gap:12px;align-items:baseline;color:var(--fg);font-size:13px}
+.srcfile>summary::-webkit-details-marker{display:none}
+.srcfile>summary::before{content:"▸";color:var(--muted);font-size:10px;flex:none;transform:translateY(-1px)}
+.srcfile[open]>summary::before{content:"▾"}
+.srcfile[open]>summary{border-bottom:1px solid var(--line)}
+.srcfile summary .fn{font-family:var(--mono);font-size:13px;color:var(--accent);font-weight:600;flex:none}
+.srcfile summary .role{color:var(--muted);min-width:0}
+.srcfile summary .lc{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--muted);flex:none}
+.srcfile .body{padding:12px 14px;display:flex;flex-direction:column;gap:10px;background:var(--code-bg)}
+.srcfile .desc{font-size:12.5px;color:var(--muted)}
+.srcfile .code{background:var(--sheet)}
+.srcfile .code pre{max-height:460px;overflow:auto}
+/* formulas (MathJax SVG) */
+.eq{color:var(--fg);overflow-x:auto;min-width:0}
+mjx-container{color:var(--fg)}
+mjx-container svg{max-width:100%}
+.formulas{display:flex;flex-direction:column;gap:12px;margin-top:4px}
+.fxrow{display:grid;grid-template-columns:1.1fr 1fr;gap:4px 26px;align-items:center;border-top:1px solid var(--line);padding-top:12px}
+.fxrow:first-child{border-top:0;padding-top:0}
+.fxrow .lbl{grid-column:1/-1;font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.fxrow .eq{min-width:0}
+.fxrow .code{min-width:0}
+@media (max-width:720px){.fxrow{grid-template-columns:1fr}}
+/* tufte-style margin notes */
+.annot>p,.annot>.lead,.annot>h3{max-width:640px}
+.mnote{float:right;clear:right;width:244px;margin:2px -300px 15px 0;font-family:var(--sans);font-size:11px;line-height:1.5;color:var(--muted);border-left:2px solid var(--line);padding-left:12px;text-align:left}
+.mnote b{color:var(--fg)}
+.annot figure{clear:both}
+@media (max-width:1180px){.annot>p,.annot>.lead,.annot>h3{max-width:none}
+  .mnote{float:right;clear:right;width:min(46%,260px);margin:4px 0 10px 20px;padding:9px 13px;border-left:3px solid var(--accent);background:var(--code-bg);border-radius:0 4px 4px 0;font-size:12px}}
+@media (max-width:560px){.annot .mnote{float:none;width:auto;margin:11px 0}}
+</style>
+
+<style>
+/* port-opt-stack: note colours for this document's callouts */
+#one-shape{--bar:var(--lav);background:var(--lav-t)!important}
+#units{--bar:var(--apricot);background:var(--apricot-t)!important}
+#handles{--bar:var(--euc);background:var(--euc-t)!important}
+#pr-stall{--bar:var(--rose);background:var(--rose-t)!important}
+#pr-backends{--bar:var(--mauve);background:var(--mauve-t)!important}
+.code pre[data-lang] .c{color:var(--muted)}
+/* Weights in Motion: sub-headings 1.1 … 1.7, and equations with labelled terms */
+.part h5.bar{font-family:var(--sans);font-size:15.5px;font-weight:600;margin:22px 0 6px;color:var(--fg);clear:none}.part h5.bar .n{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--accent);margin-right:9px;font-weight:500}
+.part h4.sub{font-family:var(--display);font-variant-caps:small-caps;letter-spacing:.03em;font-weight:600;font-size:19px;margin:22px 0 6px;color:var(--fg)}
+.part h4.sub .n{font-family:"JetBrains Mono",monospace;font-variant-caps:normal;font-size:13px;color:var(--accent);margin-right:10px;letter-spacing:0}
+.eqfig{position:relative;margin:14px 0 22px;color:var(--fg)}
+.eqlabels{display:flex;flex-wrap:nowrap;justify-content:flex-start;gap:0;font-family:"Schibsted Grotesk",sans-serif;font-size:15px;color:var(--fg)}
+.eql{white-space:nowrap;position:relative}
+.eql i{display:inline-block;width:15px;height:15px;border-radius:50%;background:var(--c);opacity:.55;border:1.2px solid var(--fg);margin-left:7px;vertical-align:-2px}
+.eqmath{font-size:1.75em;padding:30px 0;overflow-x:auto;overflow-y:hidden}
+.eqmath svg rect[fill]{fill-opacity:.24}
+.eqarrows{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+</style>
+<style>
+/* mcmc-q: pseudo-code beside q */
+.pc{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:4px;overflow:hidden;background:var(--sheet)}
+.pchead,.pcrow{display:grid;grid-template-columns:34px minmax(0,1fr) minmax(0,1fr)}
+.pchead{background:var(--code-bg);border-bottom:1px solid var(--line)}
+.pchead>div{padding:8px 14px;font-size:10.5px;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.pchead code{text-transform:none}
+.pcrow{border-bottom:1px solid var(--line)}
+.pcrow:last-child{border-bottom:0}
+.pcrow .ln{font-family:var(--mono);font-size:11px;color:var(--accent);padding:11px 0 0 12px}
+.pcrow .ps{padding:9px 14px;font-family:var(--display);font-size:16.5px;line-height:1.45;color:var(--fg);border-right:1px solid var(--line);text-align:left;hyphens:none}
+.pcrow .ps .kw{font-family:var(--mono);font-size:13px;color:var(--s1);font-weight:500}
+.pcrow .ps.ind1{padding-left:34px}.pcrow .ps.ind2{padding-left:52px}
+.pcrow .code{border:0;border-radius:0;background:var(--code-bg);align-self:stretch}
+.pcrow .code pre{padding:10px 14px;font-size:12px}
+.pcrow .why{grid-column:2/-1;padding:0 14px 11px;font-size:12px;color:var(--muted);text-align:left;border-top:1px dashed var(--line);padding-top:7px}
+@media (max-width:760px){.pchead,.pcrow{grid-template-columns:28px 1fr}.pcrow .code,.pchead>div:last-child{grid-column:2}.pcrow .ps{border-right:0}}
+#logspace{--bar:var(--apricot);background:var(--apricot-t)!important}
+</style>
+<style>
+/* Chapter Three */
+.measured .fig svg{min-width:720px}
+table.num td{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:12px}
+/* the subtitle box */
+.subbox{display:block;width:fit-content;margin-top:14px;padding:10px 18px 12px;border:1.5px solid var(--accent);border-radius:4px;background:var(--s0-bg)}
+.subbox .subtitle{color:var(--accent)}
+.subbox .subtitle:first-child{margin-top:0}
+/* the notice at the top */
+.aibox{align-self:flex-start;background:#7a1f2b;color:#fff;font-family:var(--sans);font-size:13px;font-weight:600;letter-spacing:.03em;padding:7px 14px;border-radius:4px;margin-bottom:-14px}
+table.num td:first-child{font-family:var(--sans);font-size:12.5px}
+</style>
+
+</head><body>
+<div class="sheet">
+<div class="aibox" role="note">This Article is AI Generated</div>
+<header>
+  <div class="titleblock"><div class="kicker">A Companion to MCMC Chapter Three — The Machinery</div><h1>Automatic Differentiation<span class="subbox"><span class="subtitle">Gradients from <span style="font-variant-caps:normal;font-feature-settings:normal">q/KDB+</span> Code</span><span class="subtitle" style="font-size:.36em;margin-top:4px">The Tape: Reverse Mode in a Page of q</span></span></h1><div class="byline"><a href="https://rohanshiloh.github.io/autodiff-q/" style="color:inherit;text-decoration:none">rohanshiloh.github.io/autodiff-q</a></div></div>
+  <div class="meta">KDB-X Community Edition<br>~/Code/autodiff-q<br>posteriors · Greeks · one backward pass<br><button class="themebtn" id="themebtn" type="button" aria-label="Switch colour theme">Theme: auto</button></div>
+</header>
+
+<p class="abstract">A gradient says, for every input of a calculation at once, which way to nudge it and how hard the output answers. It is what an optimiser climbs, what a risk system calls delta and vega, what a calibration follows downhill, and what Chapter Three's samplers — MALA, HMC, NUTS — steer by. Chapter Three wrote every gradient by hand and checked it against central differences; this paper makes the computer do the calculus. The method is reverse-mode automatic differentiation with a <i>tape</i>. As a function runs, every step writes one row: what it did, what it read, what it produced. Then the tape is read once, backwards, and each step passes blame to its inputs by a one-line rule. One backward pass yields the derivative with respect to every input, at a cost that does not grow with their number. q cannot overload <code>+</code>, so a function is written in the tape's verbs — <code>ad</code>, <code>ml</code>, <code>ex</code>, <code>mm</code> — and because each row holds a whole array, a 360-parameter posterior is fifty rows, not a million. <code>ad.q</code> is the engine in under seventy lines. Labs A1–A3 take it apart; B1–B3 reproduce Chapter Three's hand-written GARCH and factor-model gradients to rounding and drop the result into its NUTS sampler unchanged; C1–C2 compute Black–Scholes Greeks and twenty basket deltas from one backward pass each, checked against bump-and-revalue and the closed form. Every gradient is checked a third way, against JAX, through PyKX.</p>
+
+<nav class="toc" id="contents" aria-label="Contents">
+  <div><h4><a href="#slowly">Autodiff, Explained Slowly</a></h4><ol><li><a href="#s-goal"><span class="tn">①</span>The Goal</a></li><li><a href="#s-uses"><span class="tn">②</span>What It Is For</a></li><li><a href="#s-recorder"><span class="tn">③</span>A Flight Recorder</a></li><li><a href="#s-blame"><span class="tn">④</span>Passing Blame Back</a></li><li><a href="#s-once"><span class="tn">⑤</span>Once, for Everything</a></li><li><a href="#s-key"><span class="tn">⑥</span>An Answer Key</a></li></ol></div>
+  <div><h4><a href="#intro">Why a Tape</a></h4><ol><li><a href="#i-buys"><span class="tn">1</span>What a Gradient Buys</a></li><li><a href="#i-three"><span class="tn">2</span>Three Ways to a Derivative</a></li><li><a href="#i-modes"><span class="tn">3</span>Forward and Reverse</a></li><li><a href="#i-verbs"><span class="tn">4</span>Verbs, Not Operators</a></li><li><a href="#i-arrays"><span class="tn">5</span>Arrays, Not Scalars</a></li><li><a href="#i-add"><span class="tn">6</span>Blame That Adds</a></li><li><a href="#i-loops"><span class="tn">7</span>Loops and Kinks</a></li><li><a href="#i-price"><span class="tn">8</span>The Price</a></li><li><a href="#i-check"><span class="tn">9</span>Checked Three Ways</a></li></ol></div>
+  <div><h4><a href="#vocab">Interlude: The Vocabulary</a></h4><ol><li><a href="#vocab"><span class="tn">·</span>Fifteen terms</a></li></ol></div>
+  <div><h4><a href="#algorithm">The Algorithm</a></h4><ol><li><a href="#pseudo"><span class="tn">⇆</span>Pseudo-code ↔ q</a></li><li><a href="#rules"><span class="tn">∂</span>The Rules, as Calculus</a></li><li><a href="#pykx"><span class="tn">⇄</span>Checked from Python</a></li></ol></div>
+  <div><h4><a href="#source">The Source</a></h4><ol><li><a href="#src-ad">ad.q</a></li><li><a href="#src-am">admodels.q</a></li><li><a href="#src-check">ad_check.py</a></li><li><a href="#src-mirror">ad_mirror.py</a></li></ol></div>
+  <div><h4><a href="#run">Run It</a></h4><ol><li><a href="#step-01"><span class="tn">01</span>Check q</a></li><li><a href="#step-02"><span class="tn">02</span>The Files</a></li><li><a href="#step-03"><span class="tn">03</span>Load</a></li><li><a href="#step-04"><span class="tn">04</span>A Gradient, Checked</a></li><li><a href="#step-05"><span class="tn">05</span>Into a Sampler</a></li><li><a href="#step-06"><span class="tn">06</span>Check from Python</a></li></ol></div>
+  <div class="toc-labs"><h4><a href="#labs">Labs</a></h4><ol>
+    <li><a href="#lab-a1"><span class="tn">A1</span>The Tape, Read Aloud</a></li>
+    <li><a href="#lab-a2"><span class="tn">A2</span>Blame That Adds</a></li>
+    <li><a href="#lab-a3"><span class="tn">A3</span>A Row per Number, or per Array</a></li>
+    <li><a href="#lab-b1"><span class="tn">B1</span>GARCH's Recursion, Untaught</a></li>
+    <li><a href="#lab-b2"><span class="tn">B2</span>Three Hundred and Sixty Partials</a></li>
+    <li><a href="#lab-b3"><span class="tn">B3</span>Into NUTS, Unchanged</a></li>
+    <li><a href="#lab-c1"><span class="tn">C1</span>Greeks by Adjoint</a></li>
+    <li><a href="#lab-c2"><span class="tn">C2</span>Twenty Deltas, One Pass</a></li>
+  </ol></div>
+  <div><h4><a href="#mistakes">Ten Ways to Get It Wrong</a></h4><ol><li><a href="#mistakes"><span class="tn">·</span>The checklist</a></li></ol></div>
+  <div><h4><a href="#five-rules">Five Rules</a></h4><ol><li><a href="#five-rules"><span class="tn">·</span>What to keep</a></li></ol></div>
+  <div><h4><a href="#next">What Comes Next</a></h4><ol><li><a href="#next"><span class="tn">→</span>Beyond the tape</a></li><li><a href="#which"><span class="tn">?</span>Which Derivative Fits?</a></li></ol></div>
+  <div><h4><a href="#references">References</a></h4><ol><li><a href="#references"><span class="tn">·</span>The Method</a></li><li><a href="#references"><span class="tn">·</span>Finance Applications</a></li></ol></div>
+  <div><h4><a href="#fig-tape">Diagrams</a></h4><ol><li><a href="#fig-tape"><span class="tn">1</span>One Tape, Both Ways</a></li><li><a href="#fig-modes"><span class="tn">2</span>Forward or Reverse</a></li><li><a href="#fig-rows"><span class="tn">3</span>Rows on the Tape</a></li><li><a href="#fig-deltas"><span class="tn">4</span>Twenty Deltas</a></li></ol></div>
+</nav>
+
+<!-- ───────────── SLOWLY ───────────── -->
+<section class="part annot" id="slowly">
+  <h2>Autodiff, Explained Slowly</h2>
+  <p class="lead"><span class="mnote"><b>Who this section is for.</b> Anyone who wants the idea before the mathematics: no formulas, one running picture. <a href="#intro">Why a Tape</a> says it again properly.</span><a href="#intro" style="font-size:.85em">Already know reverse mode? Skip to the formal version →</a><br><b>The picture is a dial board.</b> A calculation is a machine with dials on the front — a spot price, a volatility, a rate; three parameters of a GARCH model; 360 betas and scales — and one number coming out the back: a price, a log likelihood, a cost.</p>
+
+  <h3 id="s-goal"><span class="n">①</span>The Goal</h3>
+  <p><span class="mnote"><b>The name for it.</b> The list of sensitivities, one per dial, is the <i>gradient</i> of the output with respect to the inputs: ∇f(θ). For a single dial it is just the derivative.</span>For every dial, we want to know: if I nudge this one a hair, which way does the output move, and how much? That list of answers — one number per dial — tells you which dials matter, which way to turn them to push the output up or down, and how hard the output pushes back. Getting it exactly, automatically, from the code that computes the output, with no calculus done by hand, is the whole goal.</p>
+
+  <h3 id="s-uses"><span class="n">②</span>What It Is For</h3>
+  <p>A risk system calls the answers Greeks: delta is the sensitivity of a price to spot, vega to volatility, rho to the rate — and a book wants them for every name at once. A calibration wants them to know which way to move a model's parameters to fit the fills better. An optimiser, the portfolio's or a neural network's, climbs by them. And Chapter Three's samplers, MALA, HMC and NUTS, use them to roll along a posterior instead of stumbling across it. Chapter Three worked out every one by hand. That does not scale: each new model is a new page of calculus, and a new place to make a mistake.</p>
+
+  <h3 id="s-recorder"><span class="n">③</span>A Flight Recorder</h3>
+  <p><span class="mnote"><b>The name for it.</b> The recording is a <i>tape</i>, or Wengert list, after the 1964 paper that first kept one. Each line is a <i>node</i>.</span>Run the calculation once, normally, but with a flight recorder switched on. Every small step — multiply these two, take this exponential, add that up — writes one line: what it did, which earlier results it read, and what it produced. When the calculation finishes, you have its answer, and a complete record of how it got there.</p>
+
+  <h3 id="s-blame"><span class="n">④</span>Passing Blame Back</h3>
+  <p><span class="mnote"><b>The name for it.</b> The share of blame a line holds is its <i>adjoint</i>. The rule each step uses to pass it on is the chain rule, one step at a time.</span>Now read the record backwards, starting from the answer, which holds all the blame: one unit of it. Each line passes its blame to the lines it read, by a tiny rule that depends only on what kind of step it was. A multiply passes each of its inputs the blame times the <i>other</i> input. An exponential passes its input the blame times its own output. An add passes the same blame to both. A step that was read twice — the same dial used in two places — collects blame from both, added together.</p>
+  <figure id="fig-tape"><div class="fig"><svg viewBox="0 0 960 330" role="img" aria-label="The tape of f(x,y) = log(xy) + x e^y at x=2, y=0.5: eight rows with their values and adjoints. x collects adjoint one half plus e to the half, 2.149; y collects 2 plus 2 e to the half, 5.297."><defs><marker id="fa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--muted)"/></marker></defs><line x1="155.0" y1="165" x2="178.0" y2="95" stroke="var(--muted)" stroke-opacity=".7" stroke-width="1.2" marker-end="url(#fa)"/><line x1="155.0" y1="165" x2="178.0" y2="245" stroke="var(--muted)" stroke-opacity=".7" stroke-width="1.2" marker-end="url(#fa)"/><line x1="330.0" y1="95" x2="368.0" y2="55" stroke="var(--muted)" stroke-opacity=".7" stroke-width="1.2" marker-end="url(#fa)"/><rect x="330.0" y="64.0" width="44" height="16" rx="3" fill="var(--sheet)"/><text x="352.0" y="76.5" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--s1)">½</text><line x1="330.0" y1="245" x2="368.0" y2="55" stroke="var(--muted)" stroke-opacity=".7" stroke-width="1.2" marker-end="url(#fa)"/><rect x="330.0" y="131.5" width="44" height="16" rx="3" fill="var(--sheet)"/><text x="352.0" y="144.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--s1)">2</text><line x1="330.0" y1="245" x2="368.0" y2="270" stroke="var(--muted)" stroke-opacity=".7" stroke-width="1.2" marker-end="url(#fa)"/><rect x="330.0" y="249.75" width="44" height="16" rx="3" fill="var(--sheet)"/><text x="352.0" y="262.2" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--s1)">2e<tspan baseline-shift="super" font-size="8">½</tspan></text><line x1="330.0" y1="95" x2="553.0" y2="190" stroke="var(--muted)" stroke-opacity=".7" stroke-width="1.2" marker-end="url(#fa)"/><rect x="431.75" y="138.25" width="44" height="16" rx="3" fill="var(--sheet)"/><text x="453.8" y="150.8" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--s1)">e<tspan baseline-shift="super" font-size="8">½</tspan></text><line x1="520.0" y1="270" x2="553.0" y2="190" stroke="var(--muted)" stroke-opacity=".7" stroke-width="1.2" marker-end="url(#fa)"/><rect x="517.25" y="217.0" width="44" height="16" rx="3" fill="var(--sheet)"/><text x="539.2" y="229.5" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--s1)">2</text><line x1="520.0" y1="55" x2="553.0" y2="55" stroke="var(--muted)" stroke-opacity=".7" stroke-width="1.2" marker-end="url(#fa)"/><rect x="517.25" y="46.0" width="44" height="16" rx="3" fill="var(--sheet)"/><text x="539.2" y="58.5" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--s1)">1</text><line x1="705.0" y1="55" x2="758.0" y2="125" stroke="var(--muted)" stroke-opacity=".7" stroke-width="1.2" marker-end="url(#fa)"/><rect x="713.25" y="84.5" width="44" height="16" rx="3" fill="var(--sheet)"/><text x="735.2" y="97.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--s1)">1</text><line x1="705.0" y1="190" x2="758.0" y2="125" stroke="var(--muted)" stroke-opacity=".7" stroke-width="1.2" marker-end="url(#fa)"/><rect x="713.25" y="145.25" width="44" height="16" rx="3" fill="var(--sheet)"/><text x="735.2" y="157.8" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--s1)">1</text><rect x="5.0" y="129.0" width="150" height="72" rx="5" fill="var(--sheet)" stroke="var(--accent)" stroke-opacity=".55"/><text x="14.0" y="145.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--accent)" font-weight="600">1 · leaf</text><text x="146.0" y="145.0" text-anchor="end" font-family="Schibsted Grotesk,sans-serif" font-size="11" fill="var(--muted)">θ = (x, y)</text><text x="14.0" y="171.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="12" fill="var(--fg)">v = (2, 0.5)</text><text x="14.0" y="190.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="12" fill="var(--s1)">v̄ = (2.149, 5.297)</text><rect x="180.0" y="59.0" width="150" height="72" rx="5" fill="var(--sheet)" stroke="var(--accent)" stroke-opacity=".55"/><text x="189.0" y="75.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--accent)" font-weight="600">2 · ix</text><text x="321.0" y="75.0" text-anchor="end" font-family="Schibsted Grotesk,sans-serif" font-size="11" fill="var(--muted)">x = θ[0]</text><text x="189.0" y="101.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="12" fill="var(--fg)">v = 2</text><text x="189.0" y="120.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="12" fill="var(--s1)">v̄ = 2.149</text><rect x="180.0" y="209.0" width="150" height="72" rx="5" fill="var(--sheet)" stroke="var(--accent)" stroke-opacity=".55"/><text x="189.0" y="225.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--accent)" font-weight="600">3 · ix</text><text x="321.0" y="225.0" text-anchor="end" font-family="Schibsted Grotesk,sans-serif" font-size="11" fill="var(--muted)">y = θ[1]</text><text x="189.0" y="251.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="12" fill="var(--fg)">v = 0.5</text><text x="189.0" y="270.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="12" fill="var(--s1)">v̄ = 5.297</text><rect x="370.0" y="19.0" width="150" height="72" rx="5" fill="var(--sheet)" stroke="var(--accent)" stroke-opacity=".55"/><text x="379.0" y="35.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--accent)" font-weight="600">4 · ml</text><text x="511.0" y="35.0" text-anchor="end" font-family="Schibsted Grotesk,sans-serif" font-size="11" fill="var(--muted)">x · y</text><text x="379.0" y="61.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="12" fill="var(--fg)">v = 1</text><text x="379.0" y="80.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="12" fill="var(--s1)">v̄ = 1</text><rect x="370.0" y="234.0" width="150" height="72" rx="5" fill="var(--sheet)" stroke="var(--accent)" stroke-opacity=".55"/><text x="379.0" y="250.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--accent)" font-weight="600">6 · ex</text><text x="511.0" y="250.0" text-anchor="end" font-family="Schibsted Grotesk,sans-serif" font-size="11" fill="var(--muted)">e<tspan baseline-shift="super" font-size="8">y</tspan></text><text x="379.0" y="276.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="12" fill="var(--fg)">v = 1.6487</text><text x="379.0" y="295.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="12" fill="var(--s1)">v̄ = 2</text><rect x="555.0" y="19.0" width="150" height="72" rx="5" fill="var(--sheet)" stroke="var(--accent)" stroke-opacity=".55"/><text x="564.0" y="35.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--accent)" font-weight="600">5 · ln</text><text x="696.0" y="35.0" text-anchor="end" font-family="Schibsted Grotesk,sans-serif" font-size="11" fill="var(--muted)">log(x·y)</text><text x="564.0" y="61.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="12" fill="var(--fg)">v = 0</text><text x="564.0" y="80.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="12" fill="var(--s1)">v̄ = 1</text><rect x="555.0" y="154.0" width="150" height="72" rx="5" fill="var(--sheet)" stroke="var(--accent)" stroke-opacity=".55"/><text x="564.0" y="170.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--accent)" font-weight="600">7 · ml</text><text x="696.0" y="170.0" text-anchor="end" font-family="Schibsted Grotesk,sans-serif" font-size="11" fill="var(--muted)">x · e<tspan baseline-shift="super" font-size="8">y</tspan></text><text x="564.0" y="196.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="12" fill="var(--fg)">v = 3.2974</text><text x="564.0" y="215.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="12" fill="var(--s1)">v̄ = 1</text><rect x="760.0" y="89.0" width="150" height="72" rx="5" fill="var(--sheet)" stroke="var(--accent)" stroke-opacity=".55"/><text x="769.0" y="105.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--accent)" font-weight="600">8 · ad</text><text x="901.0" y="105.0" text-anchor="end" font-family="Schibsted Grotesk,sans-serif" font-size="11" fill="var(--muted)">f</text><text x="769.0" y="131.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="12" fill="var(--fg)">v = 3.2974</text><text x="769.0" y="150.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="12" fill="var(--s1)">v̄ = 1</text><text x="20.0" y="22.0" text-anchor="start" font-family="Schibsted Grotesk,sans-serif" font-size="11" fill="var(--fg)" font-weight="600">FORWARD: VALUES  →</text><text x="940.0" y="318.0" text-anchor="end" font-family="Schibsted Grotesk,sans-serif" font-size="11" fill="var(--s1)" font-weight="600">←  BACKWARD: ADJOINTS, ADDED WHERE PATHS MEET</text></svg></div>
+    <figcaption><b>Fig. 1 — One tape, both ways.</b> f(x, y) = log(x·y) + x·e<sup>y</sup> at x = 2, y = ½. Read left to right, each row computes its value (black) from the rows it points from — the forward pass. Read right to left, each row hands its adjoint (colour) back along the same arrows, by its rule — the backward pass. Row 2, x, is read twice: it collects ½ from the multiply in row 4 and e<sup>½</sup> from row 7, and the sum, 2.1487, is ∂f/∂x. Row 3 collects 2 and 2e<sup>½</sup>: ∂f/∂y = 5.2974. Both are exact. Lab A1 prints this tape.</figcaption></figure>
+
+  <h3 id="s-once"><span class="n">⑤</span>Once, for Everything</h3>
+  <p>When the blame reaches the dials, every dial has its answer — from one forward run and one backward read, however many dials there are. The obvious alternative, nudging each dial in turn and re-running the whole calculation, costs one or two runs per dial and is only approximate. For three Greeks the difference is small. For twenty deltas on a basket, or 360 parameters of a factor model, it is the difference between one backward pass and 720 re-runs. The rules are exact, so the answer is exact too, to the last bit of floating point.</p>
+
+  <h3 id="s-key"><span class="n">⑥</span>An Answer Key</h3>
+  <p>A wrong rule does not crash anything: it just gives a wrong gradient, which a sampler or an optimiser will follow faithfully into the weeds. So every gradient in this paper is checked against an answer key — three of them. The slow way: nudge each dial and re-run. Chapter Three's hand-written gradients, where they exist. And JAX, Google's automatic differentiation library, given the same function and the same data through PyKX. All three must agree before any number is read.</p>
+</section>
+
+<!-- ───────────── WHY A TAPE ───────────── -->
+<section class="part annot" id="intro">
+  <h2>Why a Tape</h2>
+  <p class="trilogy">A companion to <a href="https://rohanshiloh.github.io/mcmc-gradients/">MCMC Chapter Three: Gradients</a>, whose hand-written gradients it reproduces and whose samplers it feeds, and through it to <a href="https://rohanshiloh.github.io/mcmc-metropolis-hastings/">Chapter One</a>, <a href="https://rohanshiloh.github.io/mcmc-gibbs-sampling/">Chapter Two</a> and <a href="https://rohanshiloh.github.io/exec-tca-stack/">Anatomy of a Fill</a>. <code>ad.q</code> loads beside Chapter Three's four files, unchanged.</p>
+  <p class="lead"><span class="mnote"><b>Companion.</b> Chapter Three's margin promised it: automatic differentiation was "the subject of its own project in q". This is it. Labs B1 and B2 are Chapter Three's Labs B1 and B2, differentiated by the tape.</span><b>The whole argument in one paragraph.</b> A program computing f: ℝ<sup>n</sup> → ℝ is a composition of elementary steps, each with a known derivative, so by the chain rule its gradient is a product of the steps' Jacobians. Multiplying that product from the input end — forward mode — costs one pass per input; multiplying from the output end — reverse mode — costs one pass per output, and a gradient has one output. So reverse mode delivers all n partial derivatives for a small constant multiple of the cost of f, independent of n, exact to rounding. It needs the intermediate values in reverse order, so the forward pass records them: the tape. In q, without operator overloading, the program is written in the tape's verbs, and each verb records one row whose value is a whole array, so the tape's length is the number of array operations, not of scalars. Each verb has a rule — its vector–Jacobian product — and the backward pass applies them in reverse, adding each input's share.</p>
+
+  <h3 id="i-buys"><span class="n">1</span>What a Gradient Buys</h3>
+  <p>Four uses recur in this series and its neighbours. <b>Risk.</b> Delta, vega and rho are partial derivatives of a price; a book needs them for every underlying, and a Monte Carlo book needs them without re-simulating per bump. <b>Calibration.</b> Fitting the square-root law to fills, a volatility surface to quotes, or a GARCH model to returns is minimising a loss, and every efficient minimiser asks for its gradient. <b>Optimisation.</b> <a href="https://rohanshiloh.github.io/port-opt-stack/">Weights in Motion</a> solves a quadratic programme whose gradient is closed form; add a non-linear cost — a square-root impact term — and it no longer is. <b>Sampling.</b> Chapter Three's samplers take one gradient per leapfrog step, thousands per chain.</p>
+
+  <h3 id="i-three"><span class="n">2</span>Three Ways to a Derivative</h3>
+  <p><span class="mnote"><b>Why not just bump?</b> With step h the central difference has truncation error O(h²) and round-off error O(ε/h); the best h balances them near ε<sup>⅓</sup> ≈ 6 × 10<sup>−6</sup> and leaves about ten good digits. Labs B1 and B2 see exactly that: 10<sup>−9</sup> to 10<sup>−6</sup> against the tape's 10<sup>−16</sup>.</span><b>Finite differences</b> — bump and revalue — need nothing but the function: \((f(\theta+he_j)-f(\theta-he_j))/2h\) for each j. They cost 2n evaluations for n inputs and are accurate to about the square root of machine precision, not to the last bit. <b>Symbolic differentiation</b> — the computer algebra of a textbook — gives exact formulas but needs the function as a closed-form expression, and the expressions swell: a loop or a recursion like GARCH's has no tidy formula at all. <b>Automatic differentiation</b> differentiates the <i>program</i>, step by step, and is exact like the symbolic kind and mechanical like the numerical. It is neither one, and it is what every modern machine-learning library does underneath.</p>
+
+  <h3 id="i-modes"><span class="n">3</span>Forward and Reverse</h3>
+  <p>Write the program as steps \(\theta = v_0 \to v_1 \to \dots \to v_K = f\), with Jacobians \(J_k = \partial v_k/\partial v_{k-1}\). The chain rule says</p>
+  <div class="eq" style="text-align:center">\[ \nabla f(\theta)^{\top} \;=\; J_K\,J_{K-1}\cdots J_1 . \]</div>
+  <p>The product can be taken in either order. <b>Forward mode</b> starts from a direction \(\dot\theta\) and carries \(\dot v_k = J_k \dot v_{k-1}\) alongside the values — one pass gives one directional derivative, so a gradient needs n passes. It is what dual numbers do: every number travels with its derivative. <b>Reverse mode</b> starts from the output with \(\bar v_K = 1\) and carries the <i>adjoint</i> \(\bar v_{k-1} = J_k^{\top}\bar v_k\) backwards — one pass gives the whole gradient. The rule for each step is its vector–Jacobian product \(\bar v \mapsto J^{\top}\bar v\), which never forms J.</p>
+  <figure id="fig-modes"><div class="fig"><svg viewBox="0 0 960 270" role="img" aria-label="Forward mode needs one sweep per input, six for six inputs; reverse mode needs one sweep backward from the output to all inputs."><defs><marker id="ma" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--accent)"/></marker></defs><defs><marker id="mb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L10 5L0 10z" fill="var(--s1)"/></marker></defs><text x="30.0" y="24.0" text-anchor="start" font-family="Schibsted Grotesk,sans-serif" font-size="12.5" fill="var(--accent)" font-weight="600">FORWARD MODE</text><text x="30.0" y="42.0" text-anchor="start" font-family="Schibsted Grotesk,sans-serif" font-size="11.5" fill="var(--muted)">one tangent per input: six sweeps</text><rect x="170" y="62" width="170" height="166" rx="6" fill="var(--code-bg)" stroke="var(--line)"/><text x="255.0" y="150.0" text-anchor="middle" EB Garamond,serif font-size="22" fill="var(--fg)">f</text><text x="255.0" y="172.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--muted)">steps v₁ … vₖ</text><circle cx="430" cy="145" r="12" fill="var(--sheet)" stroke="var(--fg)"/><text x="430.0" y="149.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="12" fill="var(--fg)">y</text><circle cx="50" cy="70" r="9" fill="var(--sheet)" stroke="var(--fg)"/><text x="50.0" y="73.5" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9.5" fill="var(--fg)">θ₁</text><path d="M60 70 C170 70,340 145,416 145" fill="none" stroke="var(--accent)" stroke-opacity="0.35" stroke-width="1.4" marker-end="url(#ma)"/><circle cx="50" cy="100" r="9" fill="var(--sheet)" stroke="var(--fg)"/><text x="50.0" y="103.5" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9.5" fill="var(--fg)">θ₂</text><path d="M60 100 C170 100,340 145,416 145" fill="none" stroke="var(--accent)" stroke-opacity="0.44999999999999996" stroke-width="1.4" marker-end="url(#ma)"/><circle cx="50" cy="130" r="9" fill="var(--sheet)" stroke="var(--fg)"/><text x="50.0" y="133.5" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9.5" fill="var(--fg)">θ₃</text><path d="M60 130 C170 130,340 145,416 145" fill="none" stroke="var(--accent)" stroke-opacity="0.55" stroke-width="1.4" marker-end="url(#ma)"/><circle cx="50" cy="160" r="9" fill="var(--sheet)" stroke="var(--fg)"/><text x="50.0" y="163.5" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9.5" fill="var(--fg)">θ₄</text><path d="M60 160 C170 160,340 145,416 145" fill="none" stroke="var(--accent)" stroke-opacity="0.65" stroke-width="1.4" marker-end="url(#ma)"/><circle cx="50" cy="190" r="9" fill="var(--sheet)" stroke="var(--fg)"/><text x="50.0" y="193.5" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9.5" fill="var(--fg)">θ₅</text><path d="M60 190 C170 190,340 145,416 145" fill="none" stroke="var(--accent)" stroke-opacity="0.75" stroke-width="1.4" marker-end="url(#ma)"/><circle cx="50" cy="220" r="9" fill="var(--sheet)" stroke="var(--fg)"/><text x="50.0" y="223.5" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9.5" fill="var(--fg)">θ₆</text><path d="M60 220 C170 220,340 145,416 145" fill="none" stroke="var(--accent)" stroke-opacity="0.85" stroke-width="1.4" marker-end="url(#ma)"/><text x="255.0" y="252.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="11.5" fill="var(--fg)">6 passes through f</text><text x="510.0" y="24.0" text-anchor="start" font-family="Schibsted Grotesk,sans-serif" font-size="12.5" fill="var(--s1)" font-weight="600">REVERSE MODE</text><text x="510.0" y="42.0" text-anchor="start" font-family="Schibsted Grotesk,sans-serif" font-size="11.5" fill="var(--muted)">record once, one adjoint sweep: all six</text><rect x="650" y="62" width="170" height="166" rx="6" fill="var(--code-bg)" stroke="var(--line)"/><text x="735.0" y="150.0" text-anchor="middle" EB Garamond,serif font-size="22" fill="var(--fg)">f</text><text x="735.0" y="172.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10.5" fill="var(--muted)">steps v₁ … vₖ</text><circle cx="910" cy="145" r="12" fill="var(--sheet)" stroke="var(--fg)"/><text x="910.0" y="149.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="12" fill="var(--fg)">y</text><circle cx="530" cy="70" r="9" fill="var(--sheet)" stroke="var(--fg)"/><text x="530.0" y="73.5" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9.5" fill="var(--fg)">θ₁</text><path d="M896 145 C820 145,650 70,541 70" fill="none" stroke="var(--s1)" stroke-width="1.4" marker-end="url(#mb)"/><circle cx="530" cy="100" r="9" fill="var(--sheet)" stroke="var(--fg)"/><text x="530.0" y="103.5" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9.5" fill="var(--fg)">θ₂</text><path d="M896 145 C820 145,650 100,541 100" fill="none" stroke="var(--s1)" stroke-width="1.4" marker-end="url(#mb)"/><circle cx="530" cy="130" r="9" fill="var(--sheet)" stroke="var(--fg)"/><text x="530.0" y="133.5" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9.5" fill="var(--fg)">θ₃</text><path d="M896 145 C820 145,650 130,541 130" fill="none" stroke="var(--s1)" stroke-width="1.4" marker-end="url(#mb)"/><circle cx="530" cy="160" r="9" fill="var(--sheet)" stroke="var(--fg)"/><text x="530.0" y="163.5" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9.5" fill="var(--fg)">θ₄</text><path d="M896 145 C820 145,650 160,541 160" fill="none" stroke="var(--s1)" stroke-width="1.4" marker-end="url(#mb)"/><circle cx="530" cy="190" r="9" fill="var(--sheet)" stroke="var(--fg)"/><text x="530.0" y="193.5" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9.5" fill="var(--fg)">θ₅</text><path d="M896 145 C820 145,650 190,541 190" fill="none" stroke="var(--s1)" stroke-width="1.4" marker-end="url(#mb)"/><circle cx="530" cy="220" r="9" fill="var(--sheet)" stroke="var(--fg)"/><text x="530.0" y="223.5" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="9.5" fill="var(--fg)">θ₆</text><path d="M896 145 C820 145,650 220,541 220" fill="none" stroke="var(--s1)" stroke-width="1.4" marker-end="url(#mb)"/><text x="735.0" y="252.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="11.5" fill="var(--fg)">1 pass forward, 1 back</text></svg></div>
+    <figcaption><b>Fig. 2 — Forward or reverse.</b> Six inputs, one output. Forward mode (left) pushes one tangent through the program per input — six sweeps for the gradient. Reverse mode (right) runs the program once, keeps every intermediate on the tape, and sweeps once backward from the output to all six inputs. With a million paths and twenty spots, that is twenty sweeps against one; with one input and many outputs — a Jacobian column — forward wins instead. Schematic.</figcaption></figure>
+  <p><span class="mnote"><b>The cheap gradient principle.</b> Griewank and Walther bound the cost of a reverse-mode gradient by a small constant times the cost of f — at most about five for the operations here, whatever n is. Memory is the price: the tape holds every intermediate.</span>Reverse mode needs \(v_{k-1}\) when it processes step k, but it reaches step k long after the forward pass computed it — in the opposite order. So the forward pass records: that is the tape. Giles and Glasserman's <i>Smoking Adjoints</i> brought exactly this to Monte Carlo Greeks in 2006 under the name adjoint algorithmic differentiation, and its cost — independent of the number of Greeks — is why every serious risk engine now has one.</p>
+
+  <h3 id="i-verbs"><span class="n">4</span>Verbs, Not Operators</h3>
+  <p><span class="mnote"><b>The other way.</b> Source transformation reads the program and writes its derivative as a second program — <code>ada</code> does it for APL, Tangent for Python. q's <code>parse</code> hands over the syntax tree for free, so it is open here too: <a href="#next">What Comes Next</a>.</span>Python's autograd libraries record the tape by <i>operator overloading</i>: they hand the function a special number whose <code>*</code> writes a row. q cannot redefine <code>+</code>. So a function to be differentiated is written in the tape's own verbs: <code>ad</code> for +, <code>sb</code> −, <code>ml</code> ×, <code>dv</code> ÷, <code>ex</code> exp, <code>ln</code> log, <code>mm</code> mmu, <code>sm</code> sum, and a handful more — seventeen in all. Each computes its value with the ordinary q verb, pushes one row, and returns the row's number: an int. That is the convention the whole engine rests on. <b>A node is an int; anything else is a constant.</b> A float, a long, a vector or a matrix of data meeting a verb is lifted onto the tape as a <code>`k</code> row, so <code>ml[2f;x]</code> and <code>ml[x;R]</code> just work. The one thing that cannot be written is an int constant — <code>2i</code> would be read as row 2.</p>
+
+  <h3 id="i-arrays"><span class="n">5</span>Arrays, Not Scalars</h3>
+  <p>A textbook tape records scalars: Σx² over a thousand numbers is three thousand rows. That is fatal in q, where the cost of an interpreted step dwarfs the arithmetic in it. So every row of this tape holds a whole array, and every rule is written for arrays: <code>ml</code> on two vectors is one row; <code>mm</code> on an N×K and a K×T matrix is one row, whose rule is two more matrix products,</p>
+  <div class="eq" style="text-align:center">\[ Z = XY \quad\Rightarrow\quad \bar X = \bar Z\,Y^{\top}, \qquad \bar Y = X^{\top}\bar Z . \]</div>
+  <p>Arrays bring one subtlety. q extends an atom across a vector and a vector across a matrix's rows. Forward, that is free; backward, every copy sent blame, and the copies' blame must be summed back to the one original. <code>.ad.unb</code> does it: an atom input gets the sum of everything, a vector input against a matrix gets the sum of each row. Lab A3 counts the rows both ways; Smeding and colleagues call the same move "dual arrays" and show it is what makes the method fast for array languages.</p>
+
+  <h3 id="i-add"><span class="n">6</span>Blame That Adds</h3>
+  <p>A node read by two verbs influences the output along two paths, and the multivariate chain rule sums the paths. So the backward pass never assigns an input's adjoint; it adds to it. In q that is one amend, <code>@[G;a;+;d]</code>, which also adds correctly when one row reads the same node twice — <code>ml[x;x]</code> sends two contributions to x in one call. Assign instead of add and nothing fails: the gradient of x³ simply comes out as x² (Lab A2).</p>
+
+  <h3 id="i-loops"><span class="n">7</span>Loops and Kinks</h3>
+  <p><span class="mnote"><b>Why the reverse scan.</b> \(h_t = c_t + b\,h_{t-1}\) means each \(\bar h_t\) collects its own blame plus b times \(\bar h_{t+1}\)'s: \(\lambda_t = \bar h_t + b\,\lambda_{t+1}\). That is the same recursion, run from the end. Then \(\bar c = \lambda\) and \(\bar b = \sum_t \lambda_t h_{t-1}\).</span>A loop run through the tape is unrolled into it: GARCH's variance recursion over 2,000 days, written step by step, becomes some twenty thousand rows, each a scalar. The tape is not wrong, only slow. The cure is the same as for arrays: make the whole recursion one verb, <code>lr</code>, whose rule is the recursion run backwards — one row forward, one scan back (Lab B1). Kinks are the other hazard. <code>rl</code>, max(x, 0), the call payoff, has derivative 1 above the strike and 0 below, and that is all the tape knows. For a call it is enough: the pathwise delta is unbiased because the payoff is continuous. For a digital it is not — the pathwise derivative is zero almost everywhere and misses the jump at the strike entirely, which is mistake 04 below.</p>
+
+  <h3 id="i-price"><span class="n">8</span>The Price</h3>
+  <p>Memory: the tape keeps every intermediate value until the backward pass. GARCH's fifty rows hold a few 2,000-vectors; Lab C2's basket holds three 20 × 50,000 matrices, a few megabytes each. At ten million paths, run the paths in batches and add the gradients — a Monte Carlo price is a mean, so its gradient is the mean of the batches' gradients. State: the tape is a global in <code>.ad</code>, reset by every <code>.ad.lg</code>, so one gradient at a time per process. <code>peach</code> over <code>.ad.lg</code> calls would interleave rows. Speed: building a tape costs a function call per verb on top of the arithmetic, so for a five-line model a hand gradient will always be faster. The tape wins when the model changes faster than you can redo its calculus.</p>
+
+  <h3 id="i-check"><span class="n">9</span>Checked Three Ways</h3>
+  <p>Every gradient is checked before it is used, as in Chapter Three: <code>.ad.check[f;θ]</code> compares the tape with central differences and returns the largest error relative to max(1, |·|) — about 10<sup>−9</sup> to 10<sup>−6</sup>, the accuracy of the difference, not of the tape. Where Chapter Three has a hand gradient, the tape must match it to rounding. And <code>ad_check.py</code> loads both q files through PyKX and compares every lab's gradient with <code>jax.grad</code> on the same data, to 10<sup>−12</sup> relative.</p>
+</section>
+
+<!-- ───────────── VOCABULARY ───────────── -->
+<section class="part" id="vocab">
+  <h2>Interlude: The Vocabulary</h2>
+  <p class="lead">Fifteen terms, each with its place in <code>ad.q</code> and the mistake most often made with it.</p>
+  <div class="tbl"><table class="gloss">
+    <thead><tr><th>Term</th><th>What it means</th><th>In ad.q</th><th>Also called</th><th>The usual mistake</th></tr></thead>
+    <tbody>
+      <tr><td>Gradient</td><td>The vector of partial derivatives of one output with respect to every input</td><td><code>last .ad.lg[f;θ]</code></td><td>∇f, sensitivities, Greeks</td><td>Asking for it from a vector output: the tape seeds a vector output with 1s, so you get the gradient of its sum</td></tr>
+      <tr><td>Tape</td><td>The record of every step of one run: op, inputs, value</td><td><code>.ad.O .ad.A .ad.P .ad.V</code>; <code>.ad.tape[]</code></td><td>Wengert list, trace</td><td>Reusing it across calls: it is rebuilt by every <code>.ad.lg</code></td></tr>
+      <tr><td>Node</td><td>One row of the tape, named by its number</td><td>an int, type −6h</td><td>variable, vertex</td><td>Passing an int constant, which is read as a node</td></tr>
+      <tr><td>Leaf</td><td>The input row: what the gradient is taken with respect to</td><td><code>.ad.leaf θ</code></td><td>independent variable</td><td>Differentiating with respect to data: only the leaf gets a gradient back</td></tr>
+      <tr><td>Constant</td><td>Data a verb reads but nobody differentiates</td><td><code>`k</code> rows, made by <code>.ad.L</code></td><td>lifted value</td><td>None — but they cost a row each time they are lifted inside a loop</td></tr>
+      <tr><td>Forward pass</td><td>Running the function once, recording as it goes</td><td><code>y:f t</code></td><td>primal, recording</td><td>Branching on a node's value: only the branch taken is recorded</td></tr>
+      <tr><td>Backward pass</td><td>Reading the tape in reverse, passing adjoints by each row's rule</td><td><code>.ad.grad y</code></td><td>reverse sweep, backprop</td><td>Starting from a row that is not the output</td></tr>
+      <tr><td>Adjoint</td><td>∂f/∂v for an intermediate v: its share of the blame</td><td><code>G i</code></td><td>v̄, cotangent, sensitivity</td><td>Assigning it instead of adding (A2)</td></tr>
+      <tr><td>Rule</td><td>A verb's vector–Jacobian product: output adjoint in, input adjoints out</td><td><code>.ad.R</code>, one line per verb</td><td>VJP, pullback, adjoint rule</td><td>Leaving it untested: a wrong rule gives a confident wrong gradient</td></tr>
+      <tr><td>Fan-out</td><td>One node read by several rows</td><td><code>@[G;a;+;d]</code></td><td>sharing, reuse</td><td>Assignment loses all but the last contribution</td></tr>
+      <tr><td>Unbroadcast</td><td>Summing an adjoint back to the shape of an input q extended</td><td><code>.ad.unb</code></td><td>reduce-to-shape</td><td>Returning a vector adjoint for an atom input</td></tr>
+      <tr><td>Forward mode</td><td>Carrying derivatives forward with the values, one direction per pass</td><td>not here; <a href="#next">next</a></td><td>tangent mode, dual numbers, JVP</td><td>Using it for a gradient of many inputs: n passes</td></tr>
+      <tr><td>Reverse mode</td><td>Recording forward, propagating adjoints backward: all inputs in one pass</td><td>this paper</td><td>adjoint mode, AAD, backpropagation</td><td>Forgetting the memory: the tape holds every intermediate</td></tr>
+      <tr><td>Pathwise Greek</td><td>The derivative of each simulated payoff, averaged</td><td>Labs C1, C2</td><td>infinitesimal perturbation analysis</td><td>Using it on a discontinuous payoff, where it is biased</td></tr>
+      <tr><td>Checkpointing</td><td>Keeping only some intermediates and recomputing the rest backwards</td><td>not here; <a href="#next">next</a></td><td>rematerialisation</td><td>Needing it before measuring: batch the paths first</td></tr>
+    </tbody></table></div>
+</section>
+
+<!-- ───────────── ALGORITHM ───────────── -->
+<section class="part" id="algorithm">
+  <h2>The Algorithm</h2>
+  <h3 id="pseudo"><span class="n">⇆</span>Reverse Mode: Pseudo-code ↔ q, Line by Line</h3>
+  <div class="pc">
+    <div class="pchead"><div></div><div>Pseudo-code: reverse-mode AD with a tape</div><div>q · <code>.ad.lg</code>, <code>.ad.grad</code></div></div>
+    <div class="pcrow"><span class="ln">1</span><div class="ps">Empty the tape</div>
+      <div class="code"><pre>.ad.reset[]</pre></div>
+      <div class="why">Four lists, each starting with a sentinel row 0 so they stay general and <code>,:</code> never meets a typed vector.</div></div>
+    <div class="pcrow"><span class="ln">2</span><div class="ps">Record the input θ as the leaf</div>
+      <div class="code"><pre>t:.ad.leaf th</pre></div>
+      <div class="why">θ is one row, however long: a 360-vector is a single node, sliced by <code>ix</code>.</div></div>
+    <div class="pcrow"><span class="ln">3</span><div class="ps">Run f; every verb computes its value and appends (op; inputs; value)</div>
+      <div class="code"><pre>y:f t
+.ad.push[o;x,y;::;f[.ad.V x;.ad.V y]]</pre></div>
+      <div class="why">The value is computed by q's own verb, on whole arrays. The row's number comes back as an int, so the next verb can read it.</div></div>
+    <div class="pcrow"><span class="ln">4</span><div class="ps">Adjoints: 1 for the output, 0 for every other row</div>
+      <div class="code"><pre>G:(::),(-1+count .ad.V)#0f; G[y]:1f</pre></div>
+      <div class="why">A general list, so an atom 0 can become a vector or a matrix when blame arrives.</div></div>
+    <div class="pcrow"><span class="ln">5</span><div class="ps"><span class="kw">for</span> i = y down to 1</div>
+      <div class="code"><pre>{[G;i] …}/[G;reverse 1+til y]</pre></div>
+      <div class="why">Rows after y never touched the output, so the sweep starts at y.</div></div>
+    <div class="pcrow"><span class="ln">6</span><div class="ps ind1"><span class="kw">skip</span> constants, the leaf, and rows with no blame</div>
+      <div class="code"><pre>$[0f~G i;G;.ad.bk[G;i]]
+if[o in`k`leaf; :G]</pre></div>
+      <div class="why">A row nobody downstream used has adjoint 0 and passes nothing on.</div></div>
+    <div class="pcrow"><span class="ln">7</span><div class="ps ind1">apply the row's rule: one adjoint per input</div>
+      <div class="code"><pre>d:.ad.R[o][G i;.ad.V i;x;.ad.P i]</pre></div>
+      <div class="why">Every rule sees the same four things: its output's adjoint, its output, its inputs' values, its parameter.</div></div>
+    <div class="pcrow"><span class="ln">8</span><div class="ps ind1">sum each adjoint back to its input's shape</div>
+      <div class="code"><pre>.ad.unb'[d;x]</pre></div>
+      <div class="why">Undoes q's atomic extension: an atom that was spread over a vector gets the vector's sum.</div></div>
+    <div class="pcrow"><span class="ln">9</span><div class="ps ind1"><span class="kw">add</span> them into the inputs' adjoints</div>
+      <div class="code"><pre>@[G;a;+;…]</pre></div>
+      <div class="why">Add, never assign. A repeated index in <code>a</code> — <code>ml[x;x]</code> — is amended twice, so both contributions land.</div></div>
+    <div class="pcrow"><span class="ln">10</span><div class="ps">Return f(θ) and the leaf's adjoint</div>
+      <div class="code"><pre>(.ad.V y;G t)</pre></div>
+      <div class="why">Chapter Three's shape: θ → (lp; gradient). So <code>.ad.lg[f]</code> goes wherever a hand-written <code>lg</code> went.</div></div>
+  </div>
+
+  <h3 id="rules"><span class="n">∂</span>The Rules, as Calculus</h3>
+  <p class="lead">Each row of <code>.ad.R</code> is one line of a calculus textbook, transposed. ḡ is the output's adjoint, v the output.</p>
+  <div class="tbl"><table class="wide">
+    <thead><tr><th>Verb</th><th>Forward</th><th>Backward: adjoint to each input</th><th>q</th></tr></thead>
+    <tbody>
+      <tr><td>ad, sb</td><td>v = x ± y</td><td>ḡ, ±ḡ</td><td><code>(g;g)</code> · <code>(g;neg g)</code></td></tr>
+      <tr><td>ml</td><td>v = x·y</td><td>ḡ·y, ḡ·x</td><td><code>(g*x 1;g*x 0)</code></td></tr>
+      <tr><td>dv</td><td>v = x/y</td><td>ḡ/y, −ḡ·v/y</td><td><code>(g%x 1;neg g*v%x 1)</code></td></tr>
+      <tr><td>ex, ln, rt</td><td>e<sup>x</sup>, log x, √x</td><td>ḡ·v, ḡ/x, ḡ/2v</td><td><code>g*v</code> · <code>g%x 0</code> · <code>g%2*v</code></td></tr>
+      <tr><td>pw</td><td>x<sup>n</sup>, n constant</td><td>ḡ·n·x<sup>n−1</sup></td><td><code>g*p*x[0] xexp p-1</code></td></tr>
+      <tr><td>sm</td><td>Σ of every element</td><td>ḡ, spread to x's shape</td><td><code>g+0f*x 0</code></td></tr>
+      <tr><td>ix</td><td>x[i]</td><td>ḡ scattered into zeros at i, repeated i added</td><td><code>@[0f*x 0;p;+;g]</code></td></tr>
+      <tr><td>mm</td><td>XY</td><td>ḠY<sup>⊤</sup>, X<sup>⊤</sup>Ḡ — and the vector cases</td><td><code>(g mmu flip Y;flip[X] mmu g)</code></td></tr>
+      <tr><td>fl, rs, cat</td><td>flip, reshape, join</td><td>flip ḡ, ravel ḡ, split ḡ</td><td><code>flip g</code> · <code>raze g</code> · <code>(n#g;n _ g)</code></td></tr>
+      <tr><td>rl</td><td>max(x, 0)</td><td>ḡ where x &gt; 0, else 0</td><td><code>g*0&lt;x 0</code></td></tr>
+      <tr><td>lr</td><td>h<sub>t</sub> = c<sub>t</sub> + b h<sub>t−1</sub></td><td>λ = the scan reversed on ḡ; Σλ<sub>t</sub>h<sub>t−1</sub>, λ</td><td><code>(l wsum 0f,-1_v;l)</code></td></tr>
+    </tbody></table></div>
+
+  <h3 id="pykx"><span class="n">⇄</span>Checked from Python</h3>
+  <p><code>ad_check.py</code> loads <code>admodels.q</code> through PyKX, lets q draw every lab's data once, pulls it across, and differentiates the same functions with <code>jax.grad</code>: GARCH's recursion with <code>lax.scan</code>, the factor model with JAX's matrix products, the Monte Carlo Greeks on q's own normals. Each comparison prints its largest relative difference and PASS below 10<sup>−12</sup>. <code>ad_mirror.py</code> is the second witness: <code>ad.q</code> transcribed into NumPy op for op — the same tape, the same rules, q's row-wise broadcasting — which runs without q and without JAX, and which produced every figure quoted on this page.</p>
+  <div class="code"><pre data-lang="py"># ad_check.py: q draws the data and differentiates; JAX differentiates the same function
+r = kx.q('r:.sim.garch[0.05;0.08;0.90;2000]; r-:avg r; r').np()
+def garch(t):
+    w = jnp.exp(t[0]); p = jax.nn.sigmoid(t[1]); s = jax.nn.sigmoid(t[2]); a, b = p*s, p*(1-s); r2 = r*r
+    c = jnp.concatenate([jnp.array([jnp.var(r)]), w + a*r2[:-1]])
+    _, h = jax.lax.scan(lambda x, ct: (ct + b*x,)*2, 0.0, c)
+    jac = 2*jnp.log(p) + jnp.log(1-p) + jnp.log(s) + jnp.log(1-s) + t[0]
+    return jac - .5*jnp.sum(jnp.log(h) + r2/h)
+v, g = qlg('.am.garch r', th)
+report('B1 GARCH, gradient vs JAX', g, jax.grad(garch)(th), 1e-12)</pre></div>
+</section>
+
+<!-- ───────────── SOURCE ───────────── -->
+<section class="part" id="source">
+  <h2>The Source</h2>
+  <p class="lead">Two q files are new. <code>ad.q</code> is the engine — the tape, seventeen verbs, seventeen rules, the backward pass and the checks — in the <code>.ad</code> namespace. <code>admodels.q</code> writes every lab's function in those verbs, in <code>.am</code>, beside the closed forms it is checked against. Chapter Three's <code>mcmc.q</code>, <code>gibbs.q</code>, <code>grad.q</code> and <code>models.q</code> are copied in unchanged, for their data, their hand gradients and their samplers.</p>
+  <button class="expandbtn" id="expandbtn" type="button">Expand all files</button>
+  <div class="srcfiles">
+    <details class="srcfile" id="src-ad">
+      <summary><span class="fn">ad.q</span><span class="role">the tape, the verbs, one rule per verb, the backward pass</span><span class="lc">90 lines</span></summary>
+      <div class="body"><div class="desc">Depends on nothing. A function is written in the verbs, called on a leaf, and <code>.ad.lg</code> returns its value and gradient together.</div>
+        <div class="code"><pre>/ ad.q — reverse-mode automatic differentiation in q: a tape, and one rule per verb.
+/ A function is written in the tape's verbs (.ad.ad .ad.ml .ad.ex …) instead of + * exp. Each verb
+/ computes its value now and appends one row to the tape: the op, the nodes it read, its value.
+/ .ad.grad then walks the tape backwards once, and every rule passes its output's adjoint back to its
+/ inputs. A node is an int (type -6h); any other number — float, long, a vector, a matrix — is a
+/ constant, and is lifted onto the tape as a `k row when a verb first meets it.
+/ Values are whole arrays: one row of the tape can hold a vector of a million and its rule handles all
+/ of it at once. That, not the tape, is what makes this fast in q.
+/ Load: q ad.q        Then: \l admodels.q   for the labs.
+
+/ ======================= the tape =======================
+/ Four parallel lists, row 0 a sentinel so every list stays general and ,: never meets a typed vector.
+/ O: op · A: the nodes it read (ints) · P: a parameter (an exponent, an index, a shape) · V: its value
+.ad.reset:{.ad.O:enlist`; .ad.A:enlist 0#0i; .ad.P:enlist(::); .ad.V:enlist(::);}
+.ad.reset[];
+.ad.push:{[o;a;p;v] .ad.O,:o; .ad.A,:enlist`int$(),a; .ad.P,:enlist p; .ad.V,:enlist v; -1i+`int$count .ad.V}
+.ad.L:{$[-6h=type x;x;.ad.push[`k;();::;x]]}                          / lift a constant; a node passes through
+.ad.leaf:{.ad.push[`leaf;();::;x]}                                       / the input: what we differentiate by
+.ad.n:{-1+count .ad.O}                                                  / rows on the tape
+.ad.tape:{1_([] node:til count .ad.O; op:.ad.O; args:.ad.A; val:.ad.V)}
+
+/ ======================= the verbs =======================
+.ad.op1:{[o;f;x] x:.ad.L x; .ad.push[o;x;::;f .ad.V x]}
+.ad.op2:{[o;f;x;y] x:.ad.L x; y:.ad.L y; .ad.push[o;x,y;::;f[.ad.V x;.ad.V y]]}
+.ad.ad:.ad.op2[`ad;+]                                                   / x + y
+.ad.sb:.ad.op2[`sb;-]                                                   / x − y
+.ad.ml:.ad.op2[`ml;*]                                                   / x × y
+.ad.dv:.ad.op2[`dv;%]                                                   / x ÷ y
+.ad.mm:.ad.op2[`mm;mmu]                                                 / matrix product; vector·vector is a dot
+.ad.cat:.ad.op2[`cat;{x,y}]                                             / join
+.ad.ng:.ad.op1[`ng;neg]
+.ad.ex:.ad.op1[`ex;exp]
+.ad.ln:.ad.op1[`ln;log]
+.ad.rt:.ad.op1[`rt;sqrt]
+.ad.sm:.ad.op1[`sm;{sum raze x}]                                        / sum of everything: atom, vector or matrix
+.ad.fl:.ad.op1[`fl;flip]
+.ad.rl:.ad.op1[`rl;{x*x&gt;0}]                                             / max(x, 0): a call payoff
+.ad.pw:{[x;n] x:.ad.L x; .ad.push[`pw;x;n;.ad.V[x] xexp n]}             / x to a constant power
+.ad.ix:{[x;i] x:.ad.L x; .ad.push[`ix;x;i;.ad.V[x] i]}                  / x[i]: an atom or a slice
+.ad.rs:{[x;s] x:.ad.L x; .ad.push[`rs;x;s;s#.ad.V x]}                   / reshape a vector, s#x
+.ad.scan:{[b;c] {[b;x;c] c+b*x}[b]\[0f;c]}                              / h_t = c_t + b h_(t−1), h_0 = 0
+.ad.lr:{[b;c] b:.ad.L b; c:.ad.L c; .ad.push[`lr;b,c;::;.ad.scan[.ad.V b;.ad.V c]]}
+
+/ ======================= one rule per verb =======================
+/ Each rule takes g, the adjoint of the output; v, the output's value; x, the inputs' values; p, the
+/ parameter — and returns one adjoint per input, in order. That is the whole of the calculus.
+.ad.R:(`symbol$())!()
+.ad.R[`ad]:{[g;v;x;p] (g;g)}
+.ad.R[`sb]:{[g;v;x;p] (g;neg g)}
+.ad.R[`ml]:{[g;v;x;p] (g*x 1;g*x 0)}
+.ad.R[`dv]:{[g;v;x;p] (g%x 1;neg g*v%x 1)}
+.ad.R[`cat]:{[g;v;x;p] n:count x 0; (n#g;n _ g)}
+.ad.R[`ng]:{[g;v;x;p] enlist neg g}
+.ad.R[`ex]:{[g;v;x;p] enlist g*v}
+.ad.R[`ln]:{[g;v;x;p] enlist g%x 0}
+.ad.R[`rt]:{[g;v;x;p] enlist g%2*v}
+.ad.R[`sm]:{[g;v;x;p] enlist g+0f*x 0}
+.ad.R[`fl]:{[g;v;x;p] enlist flip g}
+.ad.R[`rl]:{[g;v;x;p] enlist g*0&lt;x 0}
+.ad.R[`pw]:{[g;v;x;p] enlist g*p*x[0] xexp p-1}
+.ad.R[`ix]:{[g;v;x;p] enlist @[0f*x 0;p;+;g]}                          / scatter back; repeated indices add
+.ad.R[`rs]:{[g;v;x;p] enlist raze g}
+.ad.R[`mm]:{[g;v;x;p] X:x 0; Y:x 1; mX:0h=type X; mY:0h=type Y;
+  $[mX&amp;mY;(g mmu flip Y;flip[X] mmu g);                                 / matrix · matrix
+    mX;(g*\:Y;g mmu X);                                                 / matrix · vector
+    mY;(Y mmu g;X*\:g);                                                 / vector · matrix
+    (g*Y;g*X)]}                                                         / vector · vector
+.ad.R[`lr]:{[g;v;x;p] l:reverse .ad.scan[x 0;reverse g]; (l wsum 0f,-1_v;l)}   / the same scan, run backwards
+
+/ An input broadcast forward is summed backward: an atom against a vector, a vector against a matrix's rows.
+.ad.unb:{[g;x] $[0&gt;type x;sum raze g;(0h=type g)&amp;0h&lt;type x;sum each g;g]}
+
+/ ======================= the backward pass =======================
+/ Seed the output's adjoint with 1, walk the tape from the output down, and at each row with a non-zero
+/ adjoint apply its rule and ADD the result into its inputs' adjoints — added, because a node read by two
+/ verbs gets blame from both.
+.ad.bk:{[G;i] o:.ad.O i; if[o in`k`leaf; :G]; a:.ad.A i; x:.ad.V a;
+  d:.ad.R[o][G i;.ad.V i;x;.ad.P i];
+  @[G;a;+;.ad.unb'[d;x]]}
+.ad.grad:{[y] G:(::),(-1+count .ad.V)#0f; G[y]:1f;
+  {[G;i] $[0f~G i;G;.ad.bk[G;i]]}/[G;reverse 1+til y]}
+
+/ ======================= the interface =======================
+/ .ad.lg[f;θ] — f's value and its gradient at θ, in Chapter Three's shape: θ → (lp; gradient). So
+/ .ad.lg[f] drops into .hm.sample wherever a hand-written lg did.
+.ad.lg:{[f;th] .ad.reset[]; t:.ad.leaf th; y:f t; G:.ad.grad y; (.ad.V y;G t)}
+.ad.val:{[f;th] .ad.reset[]; .ad.V f .ad.leaf th}                       / the value alone
+/ central differences, one coordinate at a time — the slow way, kept for checking the fast one
+.ad.fd:{[f;th;h] {[f;th;h;j] e:h*j=til count th; ((f th+e)-f th-e)%2*h}[f;th;h] each til count th}
+.ad.check:{[f;th] a:last .ad.lg[f;th]; n:.ad.fd[.ad.val f;th;1e-6]; max abs[a-n]%1f|abs n}</pre></div></div>
+    </details>
+    <details class="srcfile" id="src-am">
+      <summary><span class="fn">admodels.q</span><span class="role">every lab's function in the tape's verbs, and what it is checked against</span><span class="lc">61 lines</span></summary>
+      <div class="body"><div class="desc">Loads <code>ad.q</code> and Chapter Three's <code>models.q</code>. Copies the verbs into <code>.am</code> so the models read <code>ml[x;y]</code> rather than <code>.ad.ml[x;y]</code>.</div>
+        <div class="code"><pre>/ admodels.q — every lab's function, written in the tape's verbs, beside Chapter Three's hand gradients.
+/ Loads ad.q, and Chapter Three's models.q (which loads grad.q, gibbs.q, mcmc.q) for .garch.lg, .mf.lg,
+/ .hm.sample and the random numbers. Data come first in every argument list and θ last, so
+/ .ad.lg[.am.garch r] is a projection with Chapter Three's shape, θ → (lp; gradient).
+if[not `ad in key `; system"l ad.q"];
+if[not `hm in key `; system"l models.q"];
+
+\d .am
+/ the verbs, without the .ad. prefix, for the functions below
+{(` sv `.am,x) set .ad x} each `ad`sb`ml`dv`mm`cat`ng`ex`ln`rt`sm`fl`rl`pw`ix`rs`lr;
+
+/ ======================= A · the mechanics =======================
+/ A1: two inputs, one read twice. ∂/∂x = 1/x + e^y, ∂/∂y = 1/y + x e^y
+toy:{[t] x:ix[t;0]; y:ix[t;1]; ad[ln ml[x;y];ml[x;ex y]]}
+/ A2: x read three times. The derivative is 3x²; assign the adjoints instead of adding them and it is x²
+cube:{[t] x:ix[t;0]; ml[x;ml[x;x]]}
+/ A3: Σ x², twice: one scalar row per element, or one array row for all of them
+sqS:{[t] {[t;acc;i] v:ix[t;i]; ad[acc;ml[v;v]]}[t]/[0f;til count .ad.V t]}
+sqV:{[t] sm ml[t;t]}
+
+/ ======================= B · Chapter Three's posteriors, without the hand =======================
+/ B1: GARCH(1,1) on θ = (log ω; logit p; logit s), p = a + b, s = a/p — Chapter Three's .garch.lg, line for line
+sg:{[x] dv[1f;ad[1f;ex ng x]]}                                          / the logistic, composed from four verbs
+garch:{[r;t] w:ex ix[t;0]; p:sg ix[t;1]; s:sg ix[t;2]; a:ml[p;s]; b:ml[p;sb[1f;s]]; r2:r*r;
+  h:lr[b;cat[var r;ad[w;ml[a;-1_r2]]]];                                 / the recursion: one row
+  jac:ad[ix[t;0];ad[ml[2f;ln p];ad[ln sb[1f;p];ad[ln s;ln sb[1f;s]]]]];
+  sb[jac;ml[.5;sm ad[ln h;dv[r2;h]]]]}
+/ the same posterior with the recursion unrolled: about ten rows of the tape per day instead of one row
+garchS:{[r;t] w:ex ix[t;0]; p:sg ix[t;1]; s:sg ix[t;2]; a:ml[p;s]; b:ml[p;sb[1f;s]];
+  h:(var r),{[w;a;b;hp;rp] ad[w;ad[ml[a;rp*rp];ml[b;hp]]]}[w;a;b]\[var r;-1_r];
+  ll:{[acc;h;r2] ad[acc;ad[ln h;dv[r2;h]]]}/[0f;h;r*r];
+  jac:ad[ix[t;0];ad[ml[2f;ln p];ad[ln sb[1f;p];ad[ln s;ln sb[1f;s]]]]];
+  sb[jac;ml[.5;ll]]}
+
+/ B2: the multi-factor model, non-centred — Chapter Three's .mf.lg. θ = (α (N); z (N×K); log σ (N); m (K); log s (K))
+mf:{[F;R;t] N:count R; K:count F; T:count first F; o:N*K+1;
+  al:ix[t;til N]; Z:rs[ix[t;N+til N*K];(N;K)]; ls:ix[t;o+til N]; m:ix[t;o+N+til K]; lt:ix[t;o+N+K+til K];
+  s:ex lt; v:ex ml[2f;ls];
+  B:fl ad[m;ml[s;fl Z]];                                                / β = m + s z, by factor
+  E:sb[R;ad[al;mm[B;F]]]; W:dv[E;v];                                    / residuals, and over σ²
+  lp:sb[ml[neg T;sm ls];ml[.5;sm ml[E;W]]];
+  lp:sb[lp;ml[.5;mm[al;al]]]; lp:sb[lp;ml[.5;sm ml[Z;Z]]]; lp:sb[lp;dv[mm[m;m];8f]];
+  ad[lp;sm sb[ml[-4f;lt];dv[.1;ml[s;s]]]]}                              / s² ~ IG(2, 0.1), on log s
+
+/ ======================= C · risk: Greeks by adjoint =======================
+/ C1: a European call by Monte Carlo on θ = (S0; σ; r). z: N(0,1) draws, fixed. One backward pass: Δ, vega, ρ.
+bs:{[K;T;z;t] S0:ix[t;0]; vo:ix[t;1]; r:ix[t;2];
+  ST:ml[S0;ex ad[ml[T;sb[r;ml[.5;ml[vo;vo]]]];ml[ml[vo;sqrt T];z]]];
+  ml[ex ng ml[r;T];dv[sm rl sb[ST;K];count z]]}
+/ the closed form, to check against: (Δ; vega; ρ). Φ by Abramowitz &amp; Stegun 26.2.17, error below 1e-7
+ncdf:{[x] t:1%1+0.2316419*abs x; y:1-(exp[-.5*x*x]%sqrt 2*acos -1)*t*0.31938153+t*-0.356563782+t*1.781477937+t*-1.821255978+t*1.330274429;
+  $[x&lt;0;1-y;y]}
+bsg:{[S;K;T;r;v] d1:((log S%K)+T*r+.5*v*v)%v*sqrt T; d2:d1-v*sqrt T;
+  (ncdf d1;S*(sqrt T)*(exp -.5*d1*d1)%sqrt 2*acos -1;K*T*(exp neg r*T)*ncdf d2)}
+/ C2: a basket call on d names; θ = the d spot prices. G: the d×N growth factors, fixed. One pass: d deltas.
+bkData:{[d;N;rho;T;r] L:.mc.chol rho+(1-rho)*.mc.eye d; Z:L mmu (d;N)#.mc.nrm d*N;
+  v:0.15+0.2*(til d)%d; exp ((r-.5*v*v)*T)+((sqrt T)*v)*Z}
+basket:{[w;K;T;r;G;t] ml[exp neg r*T;dv[sm rl sb[mm[w;ml[t;G]];K];count first G]]}
+/ bump and revalue, the way it is done without an adjoint: 2d prices for d deltas
+bump:{[f;th;h] {[f;th;h;j] e:h*j=til count th; ((f th+e)-f th-e)%2*h}[f;th;h] each til count th}
+\d .</pre></div></div>
+    </details>
+    <details class="srcfile" id="src-check">
+      <summary><span class="fn">ad_check.py</span><span class="role">every gradient against JAX, through PyKX</span><span class="lc">59 lines</span></summary>
+      <div class="body"><div class="desc">Needs a licensed PyKX, so q runs embedded, and JAX with 64-bit floats.</div>
+        <div class="code"><pre data-lang="py"># ad_check.py — the tape's gradients against JAX, through PyKX. Every line ends PASS or FAIL.
+# q draws the data once; Python pulls it across and differentiates the same functions with jax.grad.
+# Needs: pykx (licensed, so q can run), jax. Run from the project folder, where ad.q and models.q live.
+import numpy as np, pykx as kx, jax, jax.numpy as jnp
+jax.config.update("jax_enable_x64", True)
+
+kx.q('system "l admodels.q"'); kx.q('\\S 42')
+def qlg(expr, th):                                   # q's (value; gradient) for a θ held in Python
+    kx.q['th'] = np.asarray(th, float)
+    v, g = kx.q(f'.ad.lg[{expr};th]').py(); return float(v), np.asarray(g, float)
+def report(name, a, b, tol):
+    d = float(np.max(np.abs(np.asarray(a) - np.asarray(b)) / np.maximum(1, np.abs(np.asarray(b)))))
+    print(f'{name:&lt;34} {d:9.2e}  {"PASS" if d &lt; tol else "FAIL"}')
+
+# A1 — the toy
+def toy(t): x, y = t; return jnp.log(x*y) + x*jnp.exp(y)
+th = np.array([2.0, 0.5]); v, g = qlg('.am.toy', th)
+report('A1 toy, gradient', g, jax.grad(toy)(th), 1e-14)
+
+# B1 — GARCH, the recursion by lax.scan
+r = kx.q('r:.sim.garch[0.05;0.08;0.90;2000]; r-:avg r; r').np()
+def garch(t):
+    w = jnp.exp(t[0]); p = jax.nn.sigmoid(t[1]); s = jax.nn.sigmoid(t[2]); a, b = p*s, p*(1-s); r2 = r*r
+    c = jnp.concatenate([jnp.array([jnp.var(r)]), w + a*r2[:-1]])
+    _, h = jax.lax.scan(lambda x, ct: (ct + b*x,)*2, 0.0, c)
+    jac = 2*jnp.log(p) + jnp.log(1-p) + jnp.log(s) + jnp.log(1-s) + t[0]
+    return jac - .5*jnp.sum(jnp.log(h) + r2/h)
+th = kx.q('.garch.th[0.1;0.1;0.8]').np()
+v, g = qlg('.am.garch r', th)
+report('B1 GARCH, log posterior', [v], [garch(th)], 1e-13)
+report('B1 GARCH, gradient vs JAX', g, jax.grad(garch)(th), 1e-12)
+report('B1 GARCH, gradient vs hand', g, kx.q('last .garch.lg[r;th]').np(), 1e-12)
+report('B1 unrolled = one row', qlg('.am.garchS r', th)[1], g, 1e-12)
+
+# B2 — the factor model: 360 parameters
+F, R = kx.q('d:.sim.fac[50;5;500]; d`F').np(), kx.q('d`R').np(); N, K = R.shape[0], F.shape[0]; T = F.shape[1]
+def mf(t):
+    o = N*(K+1); al = t[:N]; Z = t[N:o].reshape(N, K); ls = t[o:o+N]; m = t[o+N:o+N+K]; lt = t[o+N+K:]
+    s = jnp.exp(lt); v = jnp.exp(2*ls); E = R - (al[:, None] + (m + s*Z) @ F); W = E/v[:, None]
+    return (-T*ls.sum() - .5*jnp.sum(E*W) - .5*al@al - .5*jnp.sum(Z*Z) - m@m/8 + jnp.sum(-4*lt - .1/(s*s)))
+th = kx.q('.mf.th0[50;5]').np() + 0.1*np.random.default_rng(1).standard_normal(N*(K+2)+2*K)
+v, g = qlg('.am.mf[d`F;d`R]', th)
+report('B2 factor model, gradient vs JAX', g, jax.grad(mf)(th), 1e-12)
+report('B2 factor model, gradient vs hand', g, kx.q('last .mf.lg[d`F;d`R;th]').np(), 1e-12)
+
+# C1 — Black–Scholes Greeks by Monte Carlo, the same draws on both sides
+z = kx.q('z:.mc.nrm 100000; z').np()
+def bs(t):
+    S0, vo, rr = t; ST = S0*jnp.exp((rr - .5*vo*vo) + vo*z)
+    return jnp.exp(-rr)*jnp.mean(jnp.maximum(ST - 100.0, 0.0))
+th = np.array([100.0, 0.2, 0.03]); v, g = qlg('.am.bs[100f;1f;z]', th)
+report('C1 call price', [v], [bs(th)], 1e-12)
+report('C1 delta, vega, rho vs JAX', g, jax.grad(bs)(th), 1e-12)
+
+# C2 — twenty deltas in one pass
+G = kx.q('G:.am.bkData[20;50000;0.3;1f;0.03]; G').np(); w = np.full(20, 0.05)
+def basket(S0): return jnp.exp(-0.03)*jnp.mean(jnp.maximum(w @ (S0[:, None]*G) - 100.0, 0.0))
+th = np.full(20, 100.0); v, g = qlg('.am.basket[20#0.05;100f;1f;0.03;G]', th)
+report('C2 basket deltas vs JAX', g, jax.grad(basket)(th), 1e-12)</pre></div></div>
+    </details>
+    <details class="srcfile" id="src-mirror">
+      <summary><span class="fn">ad_mirror.py</span><span class="role">ad.q in NumPy, op for op</span><span class="lc">124 lines</span></summary>
+      <div class="body"><div class="desc">The same tape and rules, with q's row-wise broadcasting reproduced. Needs only NumPy.</div>
+        <div class="code"><pre data-lang="py">"""ad_mirror.py — ad.q in NumPy, op for op: the same tape, the same rules, q's broadcasting.
+
+q adds a vector to a matrix row by row (count of the vector = count of the matrix); NumPy adds along
+the last axis. `qb` reproduces q's rule so each rule below reads like its line in ad.q.
+Run alone, it checks every rule against central differences and Chapter Three's hand gradients.
+"""
+import numpy as np
+
+def qb(x, y):
+    """q's atomic extension: a vector against a matrix pairs the vector with the matrix's rows."""
+    x, y = np.asarray(x, float), np.asarray(y, float)
+    if x.ndim == 1 and y.ndim == 2: x = x[:, None]
+    if y.ndim == 1 and x.ndim == 2: y = y[:, None]
+    return x, y
+
+class Node(int):
+    pass
+
+class Tape:
+    def __init__(self): self.O, self.A, self.P, self.V = [None], [[]], [None], [None]
+    def push(self, o, a, p, v):
+        self.O.append(o); self.A.append(list(a)); self.P.append(p); self.V.append(v)
+        return Node(len(self.V) - 1)
+    def L(self, x): return x if isinstance(x, Node) else self.push('k', [], None, np.asarray(x, float) if np.ndim(x) else float(x))
+    def leaf(self, x): return self.push('leaf', [], None, np.asarray(x, float))
+    def n(self): return len(self.O) - 1
+
+    # the verbs
+    def op1(self, o, f, x): x = self.L(x); return self.push(o, [x], None, f(self.V[x]))
+    def op2(self, o, f, x, y): x, y = self.L(x), self.L(y); return self.push(o, [x, y], None, f(self.V[x], self.V[y]))
+    def ad(s, x, y): return s.op2('ad', lambda a, b: np.add(*qb(a, b)), x, y)
+    def sb(s, x, y): return s.op2('sb', lambda a, b: np.subtract(*qb(a, b)), x, y)
+    def ml(s, x, y): return s.op2('ml', lambda a, b: np.multiply(*qb(a, b)), x, y)
+    def dv(s, x, y): return s.op2('dv', lambda a, b: np.divide(*qb(a, b)), x, y)
+    def mm(s, x, y): return s.op2('mm', lambda a, b: np.asarray(a) @ np.asarray(b), x, y)
+    def cat(s, x, y): return s.op2('cat', lambda a, b: np.concatenate([np.atleast_1d(a), np.atleast_1d(b)]), x, y)
+    def ng(s, x): return s.op1('ng', np.negative, x)
+    def ex(s, x): return s.op1('ex', np.exp, x)
+    def ln(s, x): return s.op1('ln', np.log, x)
+    def rt(s, x): return s.op1('rt', np.sqrt, x)
+    def sm(s, x): return s.op1('sm', lambda a: float(np.sum(a)), x)
+    def fl(s, x): return s.op1('fl', lambda a: np.asarray(a).T, x)
+    def rl(s, x): return s.op1('rl', lambda a: a * (np.asarray(a) &gt; 0), x)
+    def pw(s, x, n): x = s.L(x); return s.push('pw', [x], n, np.asarray(s.V[x]) ** n)
+    def ix(s, x, i): x = s.L(x); return s.push('ix', [x], i, np.asarray(s.V[x])[i])
+    def rs(s, x, sh): x = s.L(x); return s.push('rs', [x], sh, np.asarray(s.V[x]).reshape(sh))
+    def lr(s, b, c): b, c = s.L(b), s.L(c); return s.push('lr', [b, c], None, scan(s.V[b], s.V[c]))
+
+def scan(b, c):
+    h, x = np.empty(len(c)), 0.0
+    for t, ct in enumerate(c): x = ct + b * x; h[t] = x
+    return h
+
+def mul(a, b): return np.multiply(*qb(a, b))
+def div(a, b): return np.divide(*qb(a, b))
+
+R = {
+ 'ad': lambda g, v, x, p: (g, g),
+ 'sb': lambda g, v, x, p: (g, -np.asarray(g)),
+ 'ml': lambda g, v, x, p: (mul(g, x[1]), mul(g, x[0])),
+ 'dv': lambda g, v, x, p: (div(g, x[1]), -mul(g, div(v, x[1]))),
+ 'cat': lambda g, v, x, p: (g[:np.size(x[0])], g[np.size(x[0]):]),
+ 'ng': lambda g, v, x, p: (-np.asarray(g),),
+ 'ex': lambda g, v, x, p: (mul(g, v),),
+ 'ln': lambda g, v, x, p: (div(g, x[0]),),
+ 'rt': lambda g, v, x, p: (div(g, 2 * np.asarray(v)),),
+ 'sm': lambda g, v, x, p: (g + 0 * np.asarray(x[0]),),
+ 'fl': lambda g, v, x, p: (np.asarray(g).T,),
+ 'rl': lambda g, v, x, p: (mul(g, np.asarray(x[0]) &gt; 0),),
+ 'pw': lambda g, v, x, p: (mul(g, p * np.asarray(x[0]) ** (p - 1)),),
+ 'ix': lambda g, v, x, p: (scatter(x[0], p, g),),
+ 'rs': lambda g, v, x, p: (np.asarray(g).ravel(),),
+ 'mm': lambda g, v, x, p: mmrule(g, x[0], x[1]),
+ 'lr': lambda g, v, x, p: lrrule(g, v, x[0]),
+}
+
+def scatter(x, i, g):
+    z = np.zeros_like(np.asarray(x, float)); np.add.at(z, i, g); return z
+
+def mmrule(g, X, Y):
+    X, Y, g = np.asarray(X), np.asarray(Y), np.asarray(g)
+    mX, mY = X.ndim == 2, Y.ndim == 2
+    if mX and mY: return (g @ Y.T, X.T @ g)
+    if mX: return (np.outer(g, Y), g @ X)
+    if mY: return (Y @ g, np.outer(X, g))
+    return (g * Y, g * X)
+
+def lrrule(g, v, b):
+    l = scan(b, np.asarray(g)[::-1])[::-1]
+    return (float(l @ np.concatenate([[0.0], v[:-1]])), l)
+
+def unb(g, x):
+    if np.ndim(x) == 0: return float(np.sum(g))
+    if np.ndim(g) == 2 and np.ndim(x) == 1: return np.sum(g, axis=1)
+    return g
+
+def grad(T, y):
+    G = [None] + [0.0] * (len(T.V) - 1); G[y] = 1.0
+    for i in range(y, 0, -1):
+        if isinstance(G[i], float) and G[i] == 0.0: continue
+        o = T.O[i]
+        if o in ('k', 'leaf'): continue
+        a = T.A[i]; x = [T.V[j] for j in a]
+        d = R[o](G[i], T.V[i], x, T.P[i])
+        for j, dj, xj in zip(a, d, x): G[j] = G[j] + unb(dj, xj)   # ADD: fan-out
+    return G
+
+def lg(f, th):
+    T = Tape(); t = T.leaf(th); y = f(T, t); G = grad(T, y)
+    return float(T.V[y]), np.asarray(G[t], float), T
+
+def val(f, th):
+    T = Tape(); return float(T.V[f(T, T.leaf(th))])
+
+def fd(f, th, h=1e-6):
+    th = np.asarray(th, float); out = []
+    for j in range(len(th)):
+        e = np.zeros_like(th); e[j] = h
+        out.append((val(f, th + e) - val(f, th - e)) / (2 * h))
+    return np.array(out)
+
+def check(f, th):
+    a = lg(f, th)[1]; n = fd(f, th)
+    return float(np.max(np.abs(a - n) / np.maximum(1, np.abs(n))))</pre></div></div>
+    </details>
+  </div>
+</section>
+
+<!-- ───────────── RUN ───────────── -->
+<section class="part" id="run">
+  <h2>Run It</h2>
+  <p class="lead">One q process, as in the MCMC chapters.</p>
+  <div class="cols">
+    <div class="step" id="step-01">
+      <h3><span class="n">01</span>Check q</h3>
+      <p>kdb+ 4.0 or later, or KDB-X.</p>
+      <div class="code"><pre data-lang="sh">$ cd ~/Code/autodiff-q
+$ q
+q).z.K          / 4.0 or later</pre></div>
+    </div>
+    <div class="step" id="step-02">
+      <h3><span class="n">02</span>The Files</h3>
+      <p>Chapter Three's four q files come from its repository, unchanged: fetch its latest commit, then restore just those four files here, unstaged — <code>.gitignore</code> keeps them out of this repo.</p>
+      <div class="code"><pre data-lang="sh">$ cd ~/Code/autodiff-q
+$ git fetch --depth 1 https://github.com/rohanshiloh/mcmc-gradients.git main
+$ git restore --source=FETCH_HEAD mcmc.q gibbs.q grad.q models.q</pre></div>
+      <div class="code"><pre data-lang="sh">autodiff-q/
+  ad.q            / the tape, .ad
+  admodels.q      / the labs, .am
+  mcmc.q          / MCMC Chapter One, unchanged
+  gibbs.q         / Chapter Two, unchanged
+  grad.q          / Chapter Three's samplers, .hm
+  models.q        / Chapter Three's models and hand gradients
+  ad_check.py     / the PyKX + JAX checks
+  ad_mirror.py    / ad.q in NumPy
+  index.html      / this page</pre></div>
+    </div>
+    <div class="step" id="step-03">
+      <h3><span class="n">03</span>Load</h3>
+      <p><code>admodels.q</code> loads the other five.</p>
+      <div class="code"><pre>q)\l admodels.q
+q)\S 42</pre></div>
+    </div>
+    <div class="step" id="step-04">
+      <h3><span class="n">04</span>A Gradient, Checked</h3>
+      <p>Value and gradient together, the tape that made them, and the slow way.</p>
+      <div class="code"><pre>q).ad.lg[.am.toy;2 0.5]            / (3.297443; 2.148721 5.297443)
+q).ad.tape[]                       / eight rows: Fig. 1
+q).ad.check[.am.toy;2 0.5]         / ~1e-10: central differences agree</pre></div>
+    </div>
+    <div class="step" id="step-05">
+      <h3><span class="n">05</span>Into a Sampler</h3>
+      <p><code>.ad.lg[f]</code> has Chapter Three's shape, so its samplers take it as it is.</p>
+      <div class="code"><pre>q)r:.sim.garch[0.05;0.08;0.90;2000]; r-:avg r
+q)g:.ad.lg[.am.garch r]
+q)c:.hm.sample[.hm.kNuts[g;10];g;0.8;.garch.th[0.1;0.1;0.8];1000;2000]
+q).gb.summ[`omega`a`b;.garch.wab each c`draws]</pre></div>
+    </div>
+    <div class="step" id="step-06">
+      <h3><span class="n">06</span>Check from Python</h3>
+      <p>Every lab against JAX; and the mirror, which needs neither q nor JAX.</p>
+      <div class="code"><pre data-lang="sh">$ cd ~/Code/autodiff-q
+$ python3 ad_check.py             / every line ends PASS
+$ python3 -c "import ad_mirror"   / NumPy only</pre></div>
+    </div>
+  </div>
+</section>
+
+<!-- ───────────── LABS ───────────── -->
+<section class="part" id="labs">
+  <h2>Labs</h2>
+  <p class="lead">Each lab is a question and the q that answers it: what to look at on the left, what to run on the right, in a q session that has loaded <code>admodels.q</code>. Errors are the largest absolute difference unless marked relative, which means relative to max(1, |·|).</p>
+  <p class="warn"><b>How these figures were made.</b> No figure on this page has yet come from q. Each was computed by <code>ad_mirror.py</code>, the NumPy transcription of <code>ad.q</code>, on NumPy's random numbers with seed 42. Figures that depend only on arithmetic — row counts, closed forms, agreement to rounding — carry over to q unchanged. Figures that depend on the draws — the GARCH gradient's value, the Monte Carlo Greeks — will move with q's own random numbers. Run each lab and replace them.</p>
+
+  <h3 id="labs-a" style="margin-top:28px"><span class="n">A</span>The Mechanics</h3>
+
+  <div class="lab" id="lab-a1">
+    <div class="notes">
+      <h3><span class="n">A1</span>The Tape, Read Aloud</h3>
+      <div class="where">Run in <span class="tag tsh">Q</span></div>
+      <p>Fig. 1's function, f(x, y) = log(x·y) + x·e<sup>y</sup>, at (2, ½). Print the tape: eight rows, one per verb plus the leaf. The <code>args</code> column is the graph: row 4 reads rows 2 and 3, row 7 reads 2 and 6. Then the gradient, and the exact one, ∂f/∂x = 1/x + e<sup>y</sup>, ∂f/∂y = 1/y + x e<sup>y</sup>.</p>
+      <p class="notice">Expected: value 3.297443; gradient 2.148721 and 5.297443, equal to the exact 2.148721 and 5.297443 to the last digit printed. Central differences agree to 9.8 × 10<sup>−11</sup>. Eight rows; the adjoints, row by row from 8 down, are 1, 1, 2, 1, 1, 5.297, 2.149 — Fig. 1's colour.</p>
+    </div>
+    <div class="cmds">
+      <div class="code"><pre>q).ad.lg[.am.toy;2 0.5]
+3.297443
+2.148721 5.297443
+q).ad.tape[]                         / node op args val
+q).ad.check[.am.toy;2 0.5]           / ~1e-10
+q)x:2f; y:0.5; (1%x)+exp y           / 2.148721, by hand
+q)(1%y)+x*exp y                      / 5.297443</pre></div>
+      <div class="code"><pre>/ the adjoints themselves: grad leaves them all
+q).ad.reset[]; t:.ad.leaf 2 0.5; y:.am.toy t
+q)1_.ad.grad y                       / one per row</pre></div>
+    </div>
+  </div>
+
+  <div class="lab" id="lab-a2">
+    <div class="notes">
+      <h3><span class="n">A2</span>Blame That Adds</h3>
+      <div class="where">Run in <span class="tag tsh">Q</span></div>
+      <p>x³ written as <code>ml[x;ml[x;x]]</code>: x is read three times, twice by one row. Its derivative, 3x², is the sum of three contributions. Break the engine on purpose — replace <code>+</code> with <code>:</code> in the amend of <code>.ad.bk</code> — and each contribution overwrites the one before.</p>
+      <p class="notice">Expected at x = 1.5: 6.75, which is 3 × 1.5². With assignment: 2.25, which is x², and nothing warns. It is the most common bug in a hand-built tape, and the reason every lab below is checked.</p>
+    </div>
+    <div class="cmds">
+      <div class="code"><pre>q)last .ad.lg[.am.cube;enlist 1.5]   / ,6.75
+q)bk0:.ad.bk                          / keep the right one
+q).ad.bk:{[G;i] o:.ad.O i; if[o in`k`leaf; :G]; a:.ad.A i; x:.ad.V a;
+  d:.ad.R[o][G i;.ad.V i;x;.ad.P i]; @[G;a;:;.ad.unb'[d;x]]}
+q)last .ad.lg[.am.cube;enlist 1.5]   / ,2.25: wrong, silently
+q).ad.bk:bk0</pre></div>
+    </div>
+  </div>
+
+  <div class="lab" id="lab-a3">
+    <div class="notes">
+      <h3><span class="n">A3</span>A Row per Number, or per Array</h3>
+      <div class="where">Run in <span class="tag tsh">Q</span></div>
+      <p>Σx² over a thousand numbers, written twice. <code>sqS</code> walks the vector, one <code>ix</code>, one <code>ml</code> and one <code>ad</code> per element: the textbook scalar tape. <code>sqV</code> is <code>sm ml[t;t]</code>: two rows. Same function, same gradient, 2x.</p>
+      <p class="notice">Expected: 3,002 rows against 3; the two gradients identical, and equal to 2x exactly. The rows are what a q tape costs — each is an interpreted call — so the array version is far faster. Time both with <code>\t</code>.</p>
+    </div>
+    <div class="cmds">
+      <div class="code"><pre>q)x:1000?1f
+q)a:.ad.lg[.am.sqS;x]; .ad.n[]       / 3002
+q)b:.ad.lg[.am.sqV;x]; .ad.n[]       / 3
+q)(a[1]~b 1;max abs b[1]-2*x)        / 1b, 0f
+q)\t .ad.lg[.am.sqS;x]
+q)\t do[1000;.ad.lg[.am.sqV;x]]</pre></div>
+    </div>
+  </div>
+  <figure id="fig-rows" class="measured"><div class="fig"><svg viewBox="0 0 960 308" role="img" aria-label="Rows on the tape, log scale: scalar sum 3002 against 3 for the array version; unrolled GARCH 20038 against 50 with one lr row; factor model 50; Black-Scholes 28; basket 13."><text x="300.0" y="22.0" text-anchor="start" font-family="Schibsted Grotesk,sans-serif" font-size="12" fill="var(--fg)" font-weight="600">Rows on the tape (log scale)</text><line x1="300.0" x2="300.0" y1="34" y2="280" stroke="var(--line)"/><text x="300.0" y="296.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="var(--muted)">1</text><line x1="420.0" x2="420.0" y1="34" y2="280" stroke="var(--line)"/><text x="420.0" y="296.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="var(--muted)">10</text><line x1="540.0" x2="540.0" y1="34" y2="280" stroke="var(--line)"/><text x="540.0" y="296.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="var(--muted)">100</text><line x1="660.0" x2="660.0" y1="34" y2="280" stroke="var(--line)"/><text x="660.0" y="296.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="var(--muted)">1,000</text><line x1="780.0" x2="780.0" y1="34" y2="280" stroke="var(--line)"/><text x="780.0" y="296.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="var(--muted)">10,000</text><line x1="900.0" x2="900.0" y1="34" y2="280" stroke="var(--line)"/><text x="900.0" y="296.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="var(--muted)">100,000</text><text x="288.0" y="56.0" text-anchor="end" font-family="Schibsted Grotesk,sans-serif" font-size="11.5" fill="var(--fg)">A3 · Σx², a row per number</text><rect x="300" y="45" width="417.3" height="16" rx="2" fill="var(--s1)" fill-opacity=".75"/><text x="725.3" y="57.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="11" fill="var(--fg)">3,002</text><text x="288.0" y="90.0" text-anchor="end" font-family="Schibsted Grotesk,sans-serif" font-size="11.5" fill="var(--fg)">A3 · Σx², a row per array</text><rect x="300" y="79" width="57.3" height="16" rx="2" fill="var(--accent)" fill-opacity=".75"/><text x="365.3" y="91.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="11" fill="var(--fg)">3</text><text x="288.0" y="124.0" text-anchor="end" font-family="Schibsted Grotesk,sans-serif" font-size="11.5" fill="var(--fg)">B1 · GARCH, unrolled day by day</text><rect x="300" y="113" width="516.2" height="16" rx="2" fill="var(--s1)" fill-opacity=".75"/><text x="824.2" y="125.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="11" fill="var(--fg)">20,038</text><text x="288.0" y="158.0" text-anchor="end" font-family="Schibsted Grotesk,sans-serif" font-size="11.5" fill="var(--fg)">B1 · GARCH, one lr row</text><rect x="300" y="147" width="203.9" height="16" rx="2" fill="var(--accent)" fill-opacity=".75"/><text x="511.9" y="159.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="11" fill="var(--fg)">50</text><text x="288.0" y="192.0" text-anchor="end" font-family="Schibsted Grotesk,sans-serif" font-size="11.5" fill="var(--fg)">B2 · factor model, 360 parameters</text><rect x="300" y="181" width="203.9" height="16" rx="2" fill="var(--sh)" fill-opacity=".75"/><text x="511.9" y="193.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="11" fill="var(--fg)">50</text><text x="288.0" y="226.0" text-anchor="end" font-family="Schibsted Grotesk,sans-serif" font-size="11.5" fill="var(--fg)">C1 · Black–Scholes, 3 Greeks</text><rect x="300" y="215" width="173.7" height="16" rx="2" fill="var(--sh)" fill-opacity=".75"/><text x="481.7" y="227.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="11" fill="var(--fg)">28</text><text x="288.0" y="260.0" text-anchor="end" font-family="Schibsted Grotesk,sans-serif" font-size="11.5" fill="var(--fg)">C2 · basket, 20 deltas</text><rect x="300" y="249" width="133.7" height="16" rx="2" fill="var(--sh)" fill-opacity=".75"/><text x="441.7" y="261.0" text-anchor="start" font-family="JetBrains Mono,monospace" font-size="11" fill="var(--fg)">13</text></svg></div>
+    <figcaption><b>Fig. 3 — Rows on the tape.</b> Every lab's tape length, log scale. Pairs show the same function written two ways: one row per number (A3's scalar sum, B1's unrolled GARCH) against one row per array (A3's <code>sm ml[t;t]</code>, B1's <code>lr</code>). The 360-parameter factor model is fifty rows; twenty basket deltas from 50,000 paths, thirteen. In q the rows, not the numbers in them, set the cost. From <code>ad_mirror.py</code>; the counts are identical in q.</figcaption></figure>
+
+  <h3 id="labs-b" style="margin-top:34px"><span class="n">B</span>Chapter Three, Without the Hand</h3>
+
+  <div class="lab" id="lab-b1">
+    <div class="notes">
+      <h3><span class="n">B1</span>GARCH's Recursion, Untaught</h3>
+      <div class="where">Run in <span class="tag tsh">Q</span></div>
+      <p>Chapter Three's Lab B1 posterior: GARCH(1,1) on θ = (log ω, logit(a + b), logit(a/(a + b))), with the Jacobian of the transform. Its hand gradient runs a second scan over 3-vectors, ∂h<sub>t</sub>/∂(ω, a, b), beside the one that makes h. <code>.am.garch</code> writes only the forward model — the logistic from four verbs, the recursion as one <code>lr</code> row — and the tape works out the rest. <code>.am.garchS</code> writes the recursion day by day instead.</p>
+      <p class="notice">Expected on 2,000 days: the log posterior identical to <code>.garch.lg</code>'s; the gradient, about (180, 257, 30) here, equal to the hand one to 5.6 × 10<sup>−13</sup> — 2 × 10<sup>−15</sup> relative, rounding. The unrolled tape agrees to 6.8 × 10<sup>−13</sup> but is 20,038 rows against 50. Central differences: 7.5 × 10<sup>−9</sup> relative, their own accuracy.</p>
+    </div>
+    <div class="cmds">
+      <div class="code"><pre>q)r:.sim.garch[0.05;0.08;0.90;2000]; r-:avg r
+q)th:.garch.th[0.1;0.1;0.8]
+q)a:.ad.lg[.am.garch r;th]; .ad.n[]          / 50 rows
+q)h:.garch.lg[r;th]                          / Chapter Three, by hand
+q)(a[0]-h 0;max abs a[1]-h 1)                / 0f, ~1e-13
+q)b:.ad.lg[.am.garchS r;th]; .ad.n[]         / 20038 rows
+q)max abs b[1]-h 1                           / ~1e-13
+q).ad.check[.am.garch r;th]                  / ~1e-8</pre></div>
+      <div class="code"><pre>/ one row, or ten a day
+q)\t do[20;.ad.lg[.am.garch r;th]]
+q)\t .ad.lg[.am.garchS r;th]
+q)\t do[20;.garch.lg[r;th]]                  / the hand gradient</pre></div>
+    </div>
+  </div>
+
+  <div class="lab" id="lab-b2">
+    <div class="notes">
+      <h3><span class="n">B2</span>Three Hundred and Sixty Partials</h3>
+      <div class="where">Run in <span class="tag tsh">Q</span></div>
+      <p>Chapter Three's Lab B2: fifty stocks on five factors, the betas pooled by factor and non-centred, β<sub>ik</sub> = m<sub>k</sub> + s<sub>k</sub>z<sub>ik</sub>. θ has 360 coordinates. The hand gradient is five blocks of matrix algebra; <code>.am.mf</code> is the log posterior and nothing else — residuals from one <code>mm</code>, the pooling from a <code>flip</code> either side of a row-wise broadcast.</p>
+      <p class="notice">Expected at a random θ near the start: the log posterior identical to <code>.mf.lg</code>'s, all 360 partials equal to the hand ones to 9.1 × 10<sup>−13</sup> — 4.1 × 10<sup>−16</sup> relative. Fifty rows. Bump-and-revalue would need 720 evaluations and gets 3 × 10<sup>−6</sup>.</p>
+    </div>
+    <div class="cmds">
+      <div class="code"><pre>q)d:.sim.fac[50;5;500]
+q)th:.mf.th0[50;5]+0.1*.mc.nrm 360
+q)a:.ad.lg[.am.mf[d`F;d`R];th]; .ad.n[]      / 50 rows
+q)h:.mf.lg[d`F;d`R;th]
+q)(a[0]-h 0;max abs[a[1]-h 1]%1|abs h 1)     / 0f, ~1e-16
+q).ad.check[.am.mf[d`F;d`R];th]              / ~1e-6: 720 evaluations</pre></div>
+    </div>
+  </div>
+
+  <div class="lab" id="lab-b3">
+    <div class="notes">
+      <h3><span class="n">B3</span>Into NUTS, Unchanged</h3>
+      <div class="where">Run in <span class="tag tsh">Q</span></div>
+      <p><code>.hm.sample</code> takes any function θ → (lp; gradient). Give it <code>.ad.lg[.am.garch r]</code> in place of <code>.garch.lg r</code> and nothing else changes. Because the two gradients agree to rounding at every point, the samplers are the same sampler; what differs is the cost of each gradient, and that the model was written once, forwards.</p>
+      <p class="notice">What to check: the posterior summaries of ω, a and b agree with Chapter Three's Lab B1 within Monte Carlo error, with the same acceptance and no divergences. And the gradient at the last draw agrees with the hand one, as at the first.</p>
+    </div>
+    <div class="cmds">
+      <div class="code"><pre>q)g:.ad.lg[.am.garch r]
+q)c:.hm.sample[.hm.kNuts[g;10];g;0.8;th;1000;2000]
+q)(c`eps;avg c`a;sum c`div)                  / ε, acceptance, divergences
+q).gb.summ[`omega`a`b;.garch.wab each c`draws]
+q)z:last c`draws; max abs (last g z)-last .garch.lg[r;z]</pre></div>
+    </div>
+  </div>
+
+  <h3 id="labs-c" style="margin-top:34px"><span class="n">C</span>Risk: Greeks by Adjoint</h3>
+
+  <div class="lab" id="lab-c1">
+    <div class="notes">
+      <h3><span class="n">C1</span>Greeks by Adjoint</h3>
+      <div class="where">Run in <span class="tag tsh">Q</span></div>
+      <p>A one-year at-the-money call, S<sub>0</sub> = K = 100, σ = 20%, r = 3%, priced by Monte Carlo on 100,000 normals: S<sub>T</sub> = S<sub>0</sub>e<sup>(r−σ²/2)T + σ√T z</sup>, price e<sup>−rT</sup> mean max(S<sub>T</sub> − K, 0). θ = (S<sub>0</sub>, σ, r): one backward pass gives delta, vega and rho — the pathwise estimators, by construction on the same draws. Against them: bump-and-revalue on the same draws, and the Black–Scholes closed form.</p>
+      <p class="notice">Expected: tape and bump agree to 10<sup>−6</sup> relative — the same estimator, one exact and one approximate. Against the closed form, Δ 0.5987, vega 38.67, ρ 50.46: here 0.5936, 38.44, 50.02, with standard errors 0.0019, 0.24 and 0.15 — Monte Carlo error, not tape error. 28 rows.</p>
+    </div>
+    <div class="cmds">
+      <div class="code"><pre>q)z:.mc.nrm 100000; th:100 0.2 0.03
+q)p:.ad.lg[.am.bs[100f;1f;z];th]; .ad.n[]    / 28 rows
+q)p                                          / (price; Δ vega ρ)
+q).am.bsg[100f;100f;1f;0.03;0.2]             / 0.5987 38.67 50.46
+q).am.bump[.ad.val .am.bs[100f;1f;z];th;1e-4]</pre></div>
+    </div>
+  </div>
+
+  <div class="lab" id="lab-c2">
+    <div class="notes">
+      <h3><span class="n">C2</span>Twenty Deltas, One Pass</h3>
+      <div class="where">Run in <span class="tag tsh">Q</span></div>
+      <p>The case <i>Smoking Adjoints</i> was written for. A basket call on twenty names, equal weights, correlation 0.3, vols from 15% to 34%, 50,000 paths. The growth factors are drawn once; θ is the twenty spot prices. Bump-and-revalue needs forty prices for twenty deltas; the tape needs one forward pass and one backward.</p>
+      <p class="notice">Expected: the twenty deltas from the tape and from forty bumped prices on the same paths agree to 3.9 × 10<sup>−7</sup>. Thirteen rows. The deltas rise with each name's volatility, from 0.0295 to 0.0318, and sum to about 0.61, the basket's own delta. One backward pass costs a few prices, not forty; time it.</p>
+    </div>
+    <div class="cmds">
+      <div class="code"><pre>q)G:.am.bkData[20;50000;0.3;1f;0.03]
+q)f:.am.basket[20#0.05;100f;1f;0.03;G]; S:20#100f
+q)d:last .ad.lg[f;S]; .ad.n[]                / 20 deltas, 13 rows
+q)b:.am.bump[.ad.val f;S;0.01]               / 40 prices
+q)(max abs d-b;sum d)                        / ~4e-7, ~0.61
+q)\t .ad.lg[f;S]
+q)\t .ad.val[f;S]                            / one price</pre></div>
+    </div>
+  </div>
+  <figure id="fig-deltas" class="measured"><div class="fig"><svg viewBox="0 0 960 300" role="img" aria-label="Twenty basket deltas from one backward pass and from bump and revalue; they coincide, rising from 0.0295 to 0.0318 with volatility."><text x="80.0" y="22.0" text-anchor="start" font-family="Schibsted Grotesk,sans-serif" font-size="12" fill="var(--fg)" font-weight="600">Delta by name, ordered by volatility 15% → 34%</text><line x1="80" x2="920" y1="250.0" y2="250.0" stroke="var(--line)"/><text x="72.0" y="253.5" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="10" fill="var(--muted)">0.029</text><line x1="80" x2="920" y1="180.0" y2="180.0" stroke="var(--line)"/><text x="72.0" y="183.5" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="10" fill="var(--muted)">0.030</text><line x1="80" x2="920" y1="110.0" y2="110.0" stroke="var(--line)"/><text x="72.0" y="113.5" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="10" fill="var(--muted)">0.031</text><line x1="80" x2="920" y1="40.0" y2="40.0" stroke="var(--line)"/><text x="72.0" y="43.5" text-anchor="end" font-family="JetBrains Mono,monospace" font-size="10" fill="var(--muted)">0.032</text><circle cx="101.0" cy="218.0" r="7" fill="none" stroke="var(--s1)" stroke-width="1.5"/><circle cx="101.0" cy="218.0" r="3.2" fill="var(--accent)"/><text x="101.0" y="268.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="var(--muted)">1</text><circle cx="143.0" cy="212.9" r="7" fill="none" stroke="var(--s1)" stroke-width="1.5"/><circle cx="143.0" cy="212.9" r="3.2" fill="var(--accent)"/><circle cx="185.0" cy="201.0" r="7" fill="none" stroke="var(--s1)" stroke-width="1.5"/><circle cx="185.0" cy="201.0" r="3.2" fill="var(--accent)"/><text x="185.0" y="268.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="var(--muted)">3</text><circle cx="227.0" cy="197.7" r="7" fill="none" stroke="var(--s1)" stroke-width="1.5"/><circle cx="227.0" cy="197.7" r="3.2" fill="var(--accent)"/><circle cx="269.0" cy="189.6" r="7" fill="none" stroke="var(--s1)" stroke-width="1.5"/><circle cx="269.0" cy="189.6" r="3.2" fill="var(--accent)"/><text x="269.0" y="268.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="var(--muted)">5</text><circle cx="311.0" cy="181.3" r="7" fill="none" stroke="var(--s1)" stroke-width="1.5"/><circle cx="311.0" cy="181.3" r="3.2" fill="var(--accent)"/><circle cx="353.0" cy="169.7" r="7" fill="none" stroke="var(--s1)" stroke-width="1.5"/><circle cx="353.0" cy="169.7" r="3.2" fill="var(--accent)"/><text x="353.0" y="268.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="var(--muted)">7</text><circle cx="395.0" cy="161.5" r="7" fill="none" stroke="var(--s1)" stroke-width="1.5"/><circle cx="395.0" cy="161.5" r="3.2" fill="var(--accent)"/><circle cx="437.0" cy="160.5" r="7" fill="none" stroke="var(--s1)" stroke-width="1.5"/><circle cx="437.0" cy="160.5" r="3.2" fill="var(--accent)"/><text x="437.0" y="268.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="var(--muted)">9</text><circle cx="479.0" cy="147.4" r="7" fill="none" stroke="var(--s1)" stroke-width="1.5"/><circle cx="479.0" cy="147.4" r="3.2" fill="var(--accent)"/><circle cx="521.0" cy="135.0" r="7" fill="none" stroke="var(--s1)" stroke-width="1.5"/><circle cx="521.0" cy="135.0" r="3.2" fill="var(--accent)"/><text x="521.0" y="268.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="var(--muted)">11</text><circle cx="563.0" cy="127.3" r="7" fill="none" stroke="var(--s1)" stroke-width="1.5"/><circle cx="563.0" cy="127.3" r="3.2" fill="var(--accent)"/><circle cx="605.0" cy="117.6" r="7" fill="none" stroke="var(--s1)" stroke-width="1.5"/><circle cx="605.0" cy="117.6" r="3.2" fill="var(--accent)"/><text x="605.0" y="268.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="var(--muted)">13</text><circle cx="647.0" cy="107.8" r="7" fill="none" stroke="var(--s1)" stroke-width="1.5"/><circle cx="647.0" cy="107.8" r="3.2" fill="var(--accent)"/><circle cx="689.0" cy="98.3" r="7" fill="none" stroke="var(--s1)" stroke-width="1.5"/><circle cx="689.0" cy="98.3" r="3.2" fill="var(--accent)"/><text x="689.0" y="268.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="var(--muted)">15</text><circle cx="731.0" cy="88.3" r="7" fill="none" stroke="var(--s1)" stroke-width="1.5"/><circle cx="731.0" cy="88.3" r="3.2" fill="var(--accent)"/><circle cx="773.0" cy="79.5" r="7" fill="none" stroke="var(--s1)" stroke-width="1.5"/><circle cx="773.0" cy="79.5" r="3.2" fill="var(--accent)"/><text x="773.0" y="268.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="var(--muted)">17</text><circle cx="815.0" cy="68.5" r="7" fill="none" stroke="var(--s1)" stroke-width="1.5"/><circle cx="815.0" cy="68.5" r="3.2" fill="var(--accent)"/><circle cx="857.0" cy="64.9" r="7" fill="none" stroke="var(--s1)" stroke-width="1.5"/><circle cx="857.0" cy="64.9" r="3.2" fill="var(--accent)"/><text x="857.0" y="268.0" text-anchor="middle" font-family="JetBrains Mono,monospace" font-size="10" fill="var(--muted)">19</text><circle cx="899.0" cy="57.3" r="7" fill="none" stroke="var(--s1)" stroke-width="1.5"/><circle cx="899.0" cy="57.3" r="3.2" fill="var(--accent)"/><text x="500.0" y="288.0" text-anchor="middle" font-family="Schibsted Grotesk,sans-serif" font-size="10.5" fill="var(--muted)">name</text><circle cx="720" cy="16" r="3.2" fill="var(--accent)"/><text x="730.0" y="20.0" text-anchor="start" font-family="Schibsted Grotesk,sans-serif" font-size="11" fill="var(--fg)">tape: 1 pass back</text><circle cx="850" cy="16" r="6" fill="none" stroke="var(--s1)" stroke-width="1.5"/><text x="860.0" y="20.0" text-anchor="start" font-family="Schibsted Grotesk,sans-serif" font-size="11" fill="var(--fg)">bump: 40 prices</text></svg></div>
+    <figcaption><b>Fig. 4 — Twenty deltas.</b> Lab C2's basket: each name's delta from one backward pass (dots) and from bump-and-revalue on the same paths (rings, forty prices). They coincide to 4 × 10<sup>−7</sup>. Names are ordered by volatility, 15% to 34%; the more volatile a name, the more of the basket's ups it drives, and the larger its delta. From <code>ad_mirror.py</code>, NumPy's draws.</figcaption></figure>
+</section>
+
+<!-- ───────────── MISTAKES ───────────── -->
+<section class="part" id="mistakes">
+  <h2>Ten Ways to Get Autodiff Wrong</h2>
+  <div class="mistakes">
+    <div class="mistake"><span class="mn">01</span><div><h4>Adjoints assigned, not added</h4><p>A node read twice gets blame from both readers. Assign and the last one wins: x³ differentiates to x², and nothing fails (A2).</p></div></div>
+    <div class="mistake"><span class="mn">02</span><div><h4>An int constant</h4><p>Nodes are ints, so <code>ml[2i;x]</code> multiplies by row 2. Write constants as floats or longs: <code>2f</code>, <code>2</code>.</p></div></div>
+    <div class="mistake"><span class="mn">03</span><div><h4>A rule never tested</h4><p>A wrong rule gives a confident, wrong gradient. Check every model at more than one point, against central differences and against an independent implementation.</p></div></div>
+    <div class="mistake"><span class="mn">04</span><div><h4>A kink taken for a slope</h4><p>The pathwise derivative of a digital is zero almost everywhere: the tape returns delta 0. Smooth the payoff, or use the likelihood-ratio method, for anything discontinuous.</p></div></div>
+    <div class="mistake"><span class="mn">05</span><div><h4>A loop unrolled into the tape</h4><p>A scan through the verbs is a row per step: GARCH becomes 20,038 rows. Give the recursion its own verb and its rule (B1).</p></div></div>
+    <div class="mistake"><span class="mn">06</span><div><h4>A broadcast not summed back</h4><p>An atom spread over a vector received blame from every element. Its adjoint is their sum, not the vector — <code>.ad.unb</code>'s whole job.</p></div></div>
+    <div class="mistake"><span class="mn">07</span><div><h4>Two tapes in one process</h4><p>The tape is one global, reset by every <code>.ad.lg</code>. <code>peach</code> over gradients, or a gradient called inside a function being taped, interleaves rows.</p></div></div>
+    <div class="mistake"><span class="mn">08</span><div><h4>Branching on a value</h4><p><code>$[v&gt;0;…;…]</code> on a node's value records only the branch taken, and differentiates that branch. Chapter One's hard edge at a + b = 1 has no gradient — transform it away first, as B1 does.</p></div></div>
+    <div class="mistake"><span class="mn">09</span><div><h4>Bumps on fresh draws</h4><p>Bump-and-revalue with new random numbers per bump measures noise. Compare the tape with bumps on the same draws, as C1 and C2 do; the tape uses them by construction.</p></div></div>
+    <div class="mistake"><span class="mn">10</span><div><h4>Ten million paths on one tape</h4><p>The tape keeps every intermediate. A price is a mean, so batch the paths and average the batches' gradients.</p></div></div>
+  </div>
+</section>
+
+<!-- ───────────── RULES ───────────── -->
+<section class="part" id="five-rules">
+  <h2>Five Rules</h2>
+  <div class="rules">
+    <div class="rule"><span class="rn">1</span><div><h4>Check Three Ways</h4><p>Central differences for the order of magnitude; a hand gradient or JAX for the last digits. A tape is only as right as its rules.</p></div></div>
+    <div class="rule"><span class="rn">2</span><div><h4>A Row per Array</h4><p>Write the model in whole vectors and matrices. In q the number of rows, not the numbers in them, sets the cost.</p></div></div>
+    <div class="rule"><span class="rn">3</span><div><h4>Add, Never Assign</h4><p>Every adjoint is a sum over the paths from the output to the node.</p></div></div>
+    <div class="rule"><span class="rn">4</span><div><h4>A Verb for Every Loop</h4><p>A recursion is one row with its own rule — usually the same recursion, run backwards.</p></div></div>
+    <div class="rule"><span class="rn">5</span><div><h4>Smooth, Same Draws</h4><p>Pathwise Greeks need a continuous payoff, and every comparison needs common random numbers.</p></div></div>
+  </div>
+</section>
+
+<!-- ───────────── NEXT ───────────── -->
+<section class="part" id="next">
+  <h2>What Comes Next</h2>
+  <p class="lead">The tape is the simplest reverse mode that works in q. Each of the next steps removes one of its limits.</p>
+  <div class="tbl"><table class="wide">
+    <thead><tr><th>Step</th><th>The method</th><th>What it removes</th><th>Where it pays</th></tr></thead>
+    <tbody>
+      <tr><td>Forward mode</td><td>Dual arrays: every value carries its tangent</td><td>The tape, for Jacobian columns and directional derivatives</td><td>Sensitivities of a whole curve to one input; Hessian–vector products, forward over reverse</td></tr>
+      <tr><td>Source transformation</td><td><code>parse</code> a q lambda, rewrite its tree into a derivative lambda</td><td>The verbs: ordinary q in, a gradient function out, as <code>ada</code> does for APL</td><td>Models written once, in plain q, by people who never see <code>.ad</code></td></tr>
+      <tr><td>More verbs</td><td><code>wsum</code>, <code>xexp</code> of two nodes, log-gamma with digamma, <code>wavg</code></td><td>Compositions that cost rows</td><td>Chapter Three's square-root law with Student-t errors, Lab C1</td></tr>
+      <tr><td>Checkpointing</td><td>Store every k-th intermediate, recompute the rest backwards</td><td>The memory of long simulations</td><td>Path-dependent Monte Carlo; XVA on a whole book</td></tr>
+      <tr><td>Calibration</td><td>The tape's gradient in a quasi-Newton minimiser</td><td>Hand-derived calibration gradients</td><td>Impact models from <a href="https://rohanshiloh.github.io/exec-tca-stack/">Anatomy of a Fill</a>'s fills; non-linear costs in <a href="https://rohanshiloh.github.io/port-opt-stack/">Weights in Motion</a></td></tr>
+    </tbody>
+  </table></div>
+
+  <h3 id="which"><span class="n">?</span>Which Derivative Fits?</h3>
+  <div class="tbl"><table class="wide">
+    <thead><tr><th>If you need…</th><th>Reach for</th><th>Where</th></tr></thead>
+    <tbody>
+      <tr><td>the gradient of one number with respect to many</td><td>Reverse mode: <code>.ad.lg</code></td><td>B1, B2, C2</td></tr>
+      <tr><td>a gradient for a sampler, model by model</td><td><code>.ad.lg[f]</code> into <code>.hm.sample</code></td><td>B3</td></tr>
+      <tr><td>Greeks of a Monte Carlo price with a continuous payoff</td><td>Pathwise, by the tape, on fixed draws</td><td>C1, C2</td></tr>
+      <tr><td>Greeks of a digital or a barrier</td><td>Likelihood ratio, or a smoothed payoff</td><td>mistake 04</td></tr>
+      <tr><td>one or two sensitivities of a cheap function</td><td>Bump-and-revalue on common random numbers</td><td><code>.am.bump</code></td></tr>
+      <tr><td>the fastest gradient of a small fixed model</td><td>Write it by hand — then check it with the tape</td><td>MCMC Chapter Three</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<!-- ───────────── REFERENCES ───────────── -->
+<section class="part" id="references">
+  <h2>References &amp; Further Reading</h2>
+  <p class="lead">Griewank and Walther is the book; Baydin and colleagues the survey; Capriotti and Giles the finance.</p>
+  <div class="refs">
+    <div class="span" style="font-family:var(--display);font-variant-caps:small-caps;letter-spacing:.035em;font-weight:600;font-size:18px;color:var(--fg)">The Method</div>
+    <div class="refitem"><span class="rtag">paper</span><div><span style="color:var(--fg);font-weight:600">Wengert, R. E. (1964).</span> A Simple Automatic Derivative Evaluation Program. <i>Communications of the ACM</i>, 7(8).<p>The first tape: a list of elementary steps, differentiated one by one.</p></div></div>
+    <div class="refitem"><span class="rtag">thesis</span><div><span style="color:var(--fg);font-weight:600">Linnainmaa, S. (1970).</span> The Representation of the Cumulative Rounding Error of an Algorithm as a Taylor Expansion of the Local Rounding Errors. Master's thesis, University of Helsinki.<p>Reverse mode, before it had the name.</p></div></div>
+    <div class="refitem"><span class="rtag">book</span><div><span style="color:var(--fg);font-weight:600">Griewank, A., &amp; Walther, A. (2008).</span> <i>Evaluating Derivatives: Principles and Techniques of Algorithmic Differentiation</i>, 2nd ed. SIAM.<p>The reference: forward and reverse, the cheap gradient principle, checkpointing.</p></div></div>
+    <div class="refitem"><span class="rtag">paper</span><div><span style="color:var(--fg);font-weight:600">Baydin, A. G., Pearlmutter, B. A., Radul, A. A., &amp; Siskind, J. M. (2018).</span> Automatic Differentiation in Machine Learning: a Survey. <i>Journal of Machine Learning Research</i>, 18(153).<p>The three ways to a derivative, and why AD is neither of the other two.</p></div></div>
+    <div class="refitem"><span class="rtag">paper</span><div><span style="color:var(--fg);font-weight:600">Margossian, C. C. (2019).</span> A Review of Automatic Differentiation and its Efficient Implementation. <i>WIREs Data Mining and Knowledge Discovery</i>, 9(4).<p>Operator overloading against source transformation; tapes and their memory.</p></div></div>
+    <div class="refitem"><span class="rtag">paper</span><div><span style="color:var(--fg);font-weight:600">Smeding, T., Konarski, M., Peyton Jones, S., &amp; Fitzgibbon, A. (2025).</span> Dual-Numbers Reverse AD for Functional Array Languages. arXiv:2507.12640.<p>Why scalar-by-scalar AD is too slow for array programs, and "dual arrays".</p></div></div>
+    <div class="refitem"><span class="rtag">code</span><div><span style="color:var(--fg);font-weight:600">BobMcDear (GitHub).</span> <a href="https://github.com/bobmcdear/ada">ada: source-to-source autodiff for APL</a>.<p>Reverse mode for Dyalog APL by source transformation: the nearest relative of this paper, and the road to <code>parse</code>.</p></div></div>
+    <div class="refitem"><span class="rtag">paper</span><div><span style="color:var(--fg);font-weight:600">Bradbury, J., et al. (2018).</span> JAX: Composable Transformations of Python+NumPy Programs. <a href="https://github.com/jax-ml/jax">github.com/jax-ml/jax</a>.<p>The answer key in <code>ad_check.py</code>.</p></div></div>
+    <div class="span" style="font-family:var(--display);font-variant-caps:small-caps;letter-spacing:.035em;font-weight:600;font-size:18px;color:var(--fg);margin-top:10px">Finance Applications</div>
+    <div class="refitem"><span class="rtag">paper</span><div><span style="color:var(--fg);font-weight:600">Giles, M., &amp; Glasserman, P. (2006).</span> Smoking Adjoints: Fast Monte Carlo Greeks. <i>Risk</i>, 19.<p>Adjoints for pathwise Greeks, with cost independent of the number of Greeks: Labs C1, C2.</p></div></div>
+    <div class="refitem"><span class="rtag">paper</span><div><span style="color:var(--fg);font-weight:600">Capriotti, L., &amp; Giles, M. (2024).</span> 15 Years of Adjoint Algorithmic Differentiation in Finance. <i>Quantitative Finance</i>, 24(9).<p>The tutorial and the literature since 2006: Monte Carlo, PDEs, calibration.</p></div></div>
+    <div class="refitem"><span class="rtag">book</span><div><span style="color:var(--fg);font-weight:600">Glasserman, P. (2003).</span> <i>Monte Carlo Methods in Financial Engineering</i>. Springer.<p>Pathwise and likelihood-ratio estimators, and when each is unbiased: §7.2–7.3, mistake 04.</p></div></div>
+    <div class="refitem"><span class="rtag">book</span><div><span style="color:var(--fg);font-weight:600">Savine, A. (2018).</span> <i>Modern Computational Finance: AAD and Parallel Simulations</i>. Wiley.<p>A production tape in C++, its memory and checkpointing.</p></div></div>
+    <div class="refitem"><span class="rtag">paper</span><div><span style="color:var(--fg);font-weight:600">Bollerslev, T. (1986).</span> Generalized Autoregressive Conditional Heteroskedasticity. <i>Journal of Econometrics</i>, 31(3).<p>The model of Lab B1.</p></div></div>
+    <div class="refitem"><span class="rtag">companion</span><div><span style="color:var(--fg);font-weight:600">Shah, R. S. (ed.).</span> <a href="https://rohanshiloh.github.io/mcmc-gradients/">MCMC Sampling with q/KDB+, Chapter Three: Gradients</a>.<p>The hand gradients of Labs B1 and B2, and the samplers of B3.</p></div></div>
+    <div class="refitem"><span class="rtag">companion</span><div><span style="color:var(--fg);font-weight:600">Shah, R. S. (ed.).</span> <a href="https://rohanshiloh.github.io/port-opt-stack/">Weights in Motion</a>.<p>The optimiser a non-linear cost and its gradient would plug into.</p></div></div>
+    <div class="refitem"><span class="rtag">companion</span><div><span style="color:var(--fg);font-weight:600">Shah, R. S. (ed.).</span> <a href="https://rohanshiloh.github.io/exec-tca-stack/">Anatomy of a Fill</a>.<p>The fills an impact model would be calibrated to.</p></div></div>
+  </div>
+</section>
+
+<footer>
+  <span class="ok">autodiff-q</span> — reverse-mode automatic differentiation in q: a tape, seventeen verbs and a rule for each, checked against hand gradients, central differences and JAX. A companion to <a href="https://rohanshiloh.github.io/mcmc-gradients/"><i>MCMC Chapter Three: Gradients</i></a>, in the series begun with <a href="https://rohanshiloh.github.io/mcmc-metropolis-hastings/"><i>Chapter One: Metropolis–Hastings</i></a>, and to <a href="https://rohanshiloh.github.io/exec-tca-stack/"><i>Anatomy of a Fill</i></a>, in the trilogy of <a href="https://rohanshiloh.github.io/order-trade-lifecycle/"><i>The Order &amp; Trade Lifecycle</i></a> and <a href="https://rohanshiloh.github.io/tickerplant.ai/"><i>Sharded Ticks</i></a>.
+</footer>
+</div>
+
+<a class="totop" href="#contents">↑ Contents</a>
+
+<script>
+window.MathJax={loader:{load:['[tex]/html']},tex:{packages:{'[+]':['html']},inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},options:{skipHtmlTags:['script','style','textarea','pre','code']},svg:{fontCache:'global'}};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.js" defer></script>
+<script>
+(function(){
+  var root=document.documentElement, btn=document.getElementById('themebtn'), order=['auto','light','dark'];
+  function get(){try{return localStorage.getItem('ad-theme')||'auto'}catch(e){return 'auto'}}
+  function apply(t){ if(t==='auto'){root.removeAttribute('data-theme')}else{root.setAttribute('data-theme',t)} if(btn)btn.textContent='Theme: '+t; }
+  var cur=get(); if(cur!=='auto')apply(cur);
+  if(btn)btn.addEventListener('click',function(){cur=order[(order.indexOf(cur)+1)%3];apply(cur);try{localStorage.setItem('ad-theme',cur)}catch(e){}});
+  var eb=document.getElementById('expandbtn');
+  if(eb)eb.addEventListener('click',function(){var d=document.querySelectorAll('details.srcfile'),open=eb.textContent.indexOf('Expand')===0;
+    for(var i=0;i<d.length;i++)d[i].open=open; eb.textContent=open?'Collapse all files':'Expand all files';});
+})();
+</script>
+<script>
+/* q syntax highlighting: keywords from the q language files, minus this stack's column names */
+(function(){
+  var KW=new Set("abs acos aj aj0 ajf ajf0 all and any asc asin asof atan attr avg avgs bin by ceiling cols cor cos count cov cross csv cut delete deltas desc dev differ distinct div do dsave each ej ema enlist eval except exec exit exp fby fills first fkeys flip floor from get getenv group gtime hclose hcount hdel hopen hsym iasc idesc if ij ijf in insert inter inv key keys last like lj load log lower lsq ltime ltrim mavg max maxs mcount md5 mdev med meta min mins mmax mmin mmu mod msum neg next not null or over parse peach pj plist prd prds prev prior rand rank ratios raze read0 read1 reciprocal reval reverse rload rotate rsave rtrim save scan scov sdev select set setenv show signum sin sqrt ss ssr sublist sum sums sv svar system tables tan til trim type uj ujf ungroup union update upper upsert value var view views vs wavg where while within wj wj1 wsum ww xasc xbar xcol xcols xdesc xexp xgroup xkey xlog xprev xrank".split(" "));
+  var RE=/("(?:\\.|[^"\\])*")|((?:^|(?<=[ \t]))\/(?![:\\]).*)|(^q\)+)|(`[\w.:\/]*)|((?<![\w`])\.[A-Za-z]\w*(?:\.\w+)*)|((?<![\w.`])-?\d[\w:.]*)|((?<![\w.`])[a-z]\w*)|(^\\\w*)/gm;
+  var CLS=[null,"s","c","p","y","z","d","k","z"];
+  function hl(node){
+    var t=node.nodeValue, out=document.createDocumentFragment(), last=0, m, hit=false; RE.lastIndex=0;
+    while((m=RE.exec(t))){
+      var g=1; while(g<CLS.length && m[g]===undefined) g++;
+      if(g===7 && !KW.has(m[0])) continue;
+      if(m.index>last) out.appendChild(document.createTextNode(t.slice(last,m.index)));
+      var sp=document.createElement("span"); sp.className=CLS[g]; sp.textContent=m[0]; out.appendChild(sp);
+      last=m.index+m[0].length; hit=true;
+      if(m[0].length===0) RE.lastIndex++;
+    }
+    if(!hit) return;
+    if(last<t.length) out.appendChild(document.createTextNode(t.slice(last)));
+    node.parentNode.replaceChild(out,node);
+  }
+  document.querySelectorAll(".code pre").forEach(function(pre){
+    if(pre.dataset.lang) return;   /* C, shell and Python are not q */
+    var first=pre.textContent.replace(/^\s+/,"").split("\n")[0];
+    if(/^(#!|---|mkdir|\$ |exec-tca-stack\/|cd |git |printf )/.test(first)) return;
+    var w=document.createTreeWalker(pre,NodeFilter.SHOW_TEXT,{acceptNode:function(n){return n.parentNode.closest(".c,.s,.k,.y,.z,.d,.p")?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT}});
+    var ns=[]; while(w.nextNode()) ns.push(w.currentNode); ns.forEach(hl);
+  });
+})();
+</script>
+<script>
+document.documentElement.lang='en';
+document.querySelectorAll('.code').forEach(function(box){ if(box.closest('.pc')) return;
+  var b=document.createElement('button');b.type='button';b.textContent='Copy';box.appendChild(b);
+  b.addEventListener('click',function(){
+    var pre=box.querySelector('pre'),t=pre.innerText;
+    var done=function(){b.textContent='Copied';setTimeout(function(){b.textContent='Copy'},1400)};
+    var sel=function(){var r=document.createRange();r.selectNodeContents(pre);var s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Selected'};
+    try{navigator.clipboard.writeText(t).then(done,sel)}catch(e){sel()}
+  });
+});
+</script>
+<script>
+/* Python: the q highlighter above skips data-lang blocks; this colours data-lang="py" with the same classes */
+(function(){
+  var KW=new Set("False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield".split(" "));
+  var BI=new Set("abs all any bool dict enumerate float int len list max min open print range round set sorted str sum tuple zip isinstance getattr".split(" "));
+  var MOD=new Set("np pd kx pm az stats os".split(" "));
+  var RE=/([rbfRBF]{0,2}"""[\s\S]*?"""|[rbfRBF]{0,2}'''[\s\S]*?'''|[rbfRBF]{0,2}"(?:\\.|[^"\\\n])*"|[rbfRBF]{0,2}'(?:\\.|[^'\\\n])*')|(#.*)|((?<![\w.])\d[\d_]*(?:\.\d*)?(?:[eE][-+]?\d+)?)|((?<![\w.])[A-Za-z_]\w*)/g;
+  document.querySelectorAll('.code pre[data-lang="py"]').forEach(function(pre){
+    var t=pre.textContent, out=document.createDocumentFragment(), last=0, m; RE.lastIndex=0;
+    while((m=RE.exec(t))){
+      var cls=null, w=m[0];
+      if(m[1]!==undefined) cls="s"; else if(m[2]!==undefined) cls="c"; else if(m[3]!==undefined) cls="d";
+      else if(KW.has(w)) cls="k"; else if(BI.has(w)) cls="y"; else if(MOD.has(w)) cls="z";
+      if(!cls) continue;
+      if(m.index>last) out.appendChild(document.createTextNode(t.slice(last,m.index)));
+      var sp=document.createElement("span"); sp.className=cls; sp.textContent=w; out.appendChild(sp);
+      last=m.index+w.length;
+    }
+    if(last<t.length) out.appendChild(document.createTextNode(t.slice(last)));
+    pre.textContent=""; pre.appendChild(out);
+  });
+})();
+</script>
+</body></html>
