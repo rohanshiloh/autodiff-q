@@ -98,7 +98,7 @@ def unb(g, x):
     return g
 
 def grad(T, y, seed=1.0):
-    G = [None] + [0.0] * (len(T.V) - 1); G[y] = seed
+    G = [None] + [0.0] * (len(T.V) - 1); G[y] = seed + 0.0 * np.asarray(T.V[y])   # seed spread to the output's shape
     for i in range(y, 0, -1):
         if isinstance(G[i], float) and G[i] == 0.0: continue
         o = T.O[i]

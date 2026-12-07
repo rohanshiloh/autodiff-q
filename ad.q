@@ -79,7 +79,7 @@
 .ad.bk:{[G;i] o:.ad.O i; if[o in`k`leaf; :G]; a:.ad.A i; x:.ad.V a;
   d:.ad.R[o][G i;.ad.V i;x;.ad.P i];
   @[G;a;+;.ad.unb'[d;x]]}
-.ad.gradS:{[y;s] G:(::),(-1+count .ad.V)#0f; G[y]:s;                   / s: the output's adjoint, its seed
+.ad.gradS:{[y;s] G:(::),(-1+count .ad.V)#0f; G[y]:s+0f*.ad.V y;       / s, the seed, spread to the output's shape
   {[G;i] $[0f~G i;G;.ad.bk[G;i]]}/[G;reverse 1+til y]}
 .ad.grad:{[y] .ad.gradS[y;1f]}                                          / seed 1: for a vector output, ∇ of its sum
 

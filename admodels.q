@@ -14,6 +14,9 @@ if[not `hm in key `; system"l models.q"];
 toy:{[t] x:ix[t;0]; y:ix[t;1]; ad[ln ml[x;y];ml[x;ex y]]}
 / A2: x read three times. The derivative is 3x²; assign the adjoints instead of adding them and it is x²
 cube:{[t] x:ix[t;0]; ml[x;ml[x;x]]}
+/ The Calculus, Rebuilt: the chain rule, e^(x²) has derivative 2x·e^(x²); and a 2×2 Jacobian, read a row at a time
+chain:{[t] ex pw[ix[t;0];2f]}
+jac2:{[t] x:ix[t;0]; y:ix[t;1]; cat[ml[x;y];ad[x;ml[y;y]]]}             / (x·y, x + y²): J = (y, x; 1, 2y)
 / A3: Σ x², twice: one scalar row per element, or one array row for all of them
 sqS:{[t] {[t;acc;i] v:ix[t;i]; ad[acc;ml[v;v]]}[t]/[0f;til count .ad.V t]}
 sqV:{[t] sm ml[t;t]}

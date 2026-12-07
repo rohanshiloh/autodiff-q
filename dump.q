@@ -57,6 +57,11 @@ th:0.7 1.3 0.4 2.1 0.9 1.6
 .t.run["constant output: its value, a zero gradient";{a:.ad.lg[{[t] 5f};1 2f]; (abs a[0]-5f)+sum abs a 1};0];
 .t.run["vector output, unit seed: gradient of the sum";{v:0.1 0.2 0.3; max abs last[.ad.lg[.am.tVec;v]]-exp v};1e-15];
 .t.run["vector output, seed s: s times the Jacobian";{v:0.1 0.2 0.3; s:1 -2 0.5; max abs last[.ad.vjp[.am.tVec;v;s]]-s*exp v};1e-15];
+.t.run["calculus: slope of x^2 at 3 is 6";{abs first[last .ad.lg[.am.sqV;enlist 3f]]-6f};0];
+.t.run["calculus: chain rule, d/dx e^(x^2) at 1 = 2e";{abs first[last .ad.lg[.am.chain;enlist 1f]]-2*exp 1f};1e-15];
+.t.run["calculus: Jacobian row 1 by seed 1 0 = 0.5 2";{max abs last[.ad.vjp[.am.jac2;2 0.5;1 0f]]-0.5 2};0];
+.t.run["calculus: Jacobian row 2 by seed 0 1 = 1 1";{max abs last[.ad.vjp[.am.jac2;2 0.5;0 1f]]-1 1f};0];
+.t.run["unit seed on a joined vector output: 1.5 3";{max abs last[.ad.lg[.am.jac2;2 0.5]]-1.5 3};0];
 .t.run["overflow: 1/exp t at t=1000, gradient 0 not null";{g:first last .ad.lg[.am.tOvf;enlist 1000f]; $[null g;1f;abs g]};0];
 .t.run["norm at (3,4): gradient (0.6, 0.8)";{max abs last[.ad.lg[.am.tNorm;3 4f]]-0.6 0.8};1e-15];
 .t.run["norm at the origin: gradient null, as in JAX";{$[all null last .ad.lg[.am.tNorm;0 0f];0f;1f]};0];
