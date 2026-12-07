@@ -70,4 +70,16 @@ C2 twenty deltas = forty bumped prices                  8.054084e-07     1e-05  
 C2 deltas all positive, sum in (0.4, 0.8)                          0         0  PASS
 C2 rows: 13                                                        0         0  PASS
 
+5 · timings, ms a call — q 5 2026.10.23
+A3 sum of squares, scalar tape (3,002 rows)                       26 ms a call
+A3 sum of squares, array tape (3 rows)                         0.009 ms a call
+B1 GARCH value alone                                           0.258 ms a call
+B1 GARCH hand gradient, .garch.lg                              0.476 ms a call
+B1 GARCH tape, one lr row (50 rows)                            0.508 ms a call
+B1 GARCH tape, unrolled (20,038 rows)                          703.2 ms a call
+B1 GARCH central differences, 6 values                          1.51 ms a call
+C2 basket, one price                                            0.35 ms a call
+C2 basket, 20 deltas by tape                                     1.4 ms a call
+C2 basket, 20 deltas by 40 bumped prices                    15.33333 ms a call
+
 61/61 PASS

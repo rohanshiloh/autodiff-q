@@ -110,8 +110,24 @@ G:.am.bkData[20;50000;0.3;1f;0.03]; f:.am.basket[20#0.05;100f;1f;0.03;G]; S:20#1
 .t.run["C2 deltas all positive, sum in (0.4, 0.8)";{d2:last .ad.lg[f;S]; s:sum d2; $[(all d2>0)&(s>0.4)&s<0.8;0f;1f]};0];
 .t.run["C2 rows: 13";{.ad.lg[f;S]; abs .ad.n[]-13};0];
 
+/ ======================= 5 · timings: not tests, measurements =======================
+/ .t.time[name;n;expr]: one warm-up call, then \t:n — milliseconds per call. Recorded with the version of q.
+.t.time:{[name;n;e] value e; ms:system"t:",string[n]," ",e; s:(56$name),(-12$string ms%n)," ms a call";
+  .t.L,:enlist s; -1 s;}
+.t.head "5 · timings, ms a call — q ",string[.z.K]," ",string .z.k
+.t.time["A3 sum of squares, scalar tape (3,002 rows)";20;".ad.lg[.am.sqS;xs]"];
+.t.time["A3 sum of squares, array tape (3 rows)";2000;".ad.lg[.am.sqV;xs]"];
+.t.time["B1 GARCH value alone";500;".ad.val[.am.garch r;thg]"];
+.t.time["B1 GARCH hand gradient, .garch.lg";500;".garch.lg[r;thg]"];
+.t.time["B1 GARCH tape, one lr row (50 rows)";500;".ad.lg[.am.garch r;thg]"];
+.t.time["B1 GARCH tape, unrolled (20,038 rows)";5;".ad.lg[.am.garchS r;thg]"];
+.t.time["B1 GARCH central differences, 6 values";100;".ad.fd[.ad.val .am.garch r;thg;1e-6]"];
+.t.time["C2 basket, one price";20;".ad.val[f;S]"];
+.t.time["C2 basket, 20 deltas by tape";20;".ad.lg[f;S]"];
+.t.time["C2 basket, 20 deltas by 40 bumped prices";3;".am.bump[.ad.val f;S;0.01]"];
+
 / ======================= summary =======================
-n:count .t.R; k:sum .t.R`pass
+n:count .t.R; k:sum .t.R`pass                                         / tests only: timings are not counted
 -1 ""; -1 s:(string k),"/",(string n)," PASS"; .t.L,:("";s);
 if[k<n; -1 "FAILED:"; show select test,err,tol,msg from .t.R where not pass];
 `:dumpResults.txt 0: .t.L;
