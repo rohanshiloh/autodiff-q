@@ -33,7 +33,7 @@ report('B1 GARCH, gradient vs hand', g, kx.q('last .garch.lg[r;th]').np(), 1e-12
 report('B1 unrolled = one row', qlg('.am.garchS r', th)[1], g, 1e-12)
 
 # B2 — the factor model: 360 parameters
-F, R = kx.q('d:.sim.fac[50;5;500]; d`F').np(), kx.q('d`R').np(); N, K = R.shape[0], F.shape[0]; T = F.shape[1]
+F, R = (np.array(kx.q(e).py(), float) for e in ('d:.sim.fac[50;5;500]; d`F', 'd`R')); N, K = R.shape[0], F.shape[0]; T = F.shape[1]
 def mf(t):
     o = N*(K+1); al = t[:N]; Z = t[N:o].reshape(N, K); ls = t[o:o+N]; m = t[o+N:o+N+K]; lt = t[o+N+K:]
     s = jnp.exp(lt); v = jnp.exp(2*ls); E = R - (al[:, None] + (m + s*Z) @ F); W = E/v[:, None]
@@ -53,7 +53,7 @@ report('C1 call price', [v], [bs(th)], 1e-12)
 report('C1 delta, vega, rho vs JAX', g, jax.grad(bs)(th), 1e-12)
 
 # C2 — twenty deltas in one pass
-G = kx.q('G:.am.bkData[20;50000;0.3;1f;0.03]; G').np(); w = np.full(20, 0.05)
+G = np.array(kx.q('G:.am.bkData[20;50000;0.3;1f;0.03]; G').py(), float); w = np.full(20, 0.05)
 def basket(S0): return jnp.exp(-0.03)*jnp.mean(jnp.maximum(w @ (S0[:, None]*G) - 100.0, 0.0))
 th = np.full(20, 100.0); v, g = qlg('.am.basket[20#0.05;100f;1f;0.03;G]', th)
 report('C2 basket deltas vs JAX', g, jax.grad(basket)(th), 1e-12)
