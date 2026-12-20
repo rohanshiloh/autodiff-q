@@ -131,6 +131,12 @@ G:.am.bkData[20;50000;0.3;1f;0.03]; f:.am.basket[20#0.05;100f;1f;0.03;G]; S:20#1
 .t.time["C2 basket, 20 deltas by tape";20;".ad.lg[f;S]"];
 .t.time["C2 basket, 20 deltas by 40 bumped prices";3;".am.bump[.ad.val f;S;0.01]"];
 
+/ ======================= 6 · data for the page's figures =======================
+/ Fig. 8: the twenty basket deltas, by tape and by bump, from this run's draws
+d8:last .ad.lg[f;S]; b8:.am.bump[.ad.val f;S;0.01]
+`:fig8.json 0: enlist .j.j `deltas`bump`sum!(d8;b8;sum d8);
+-1 "written: fig8.json";
+
 / ======================= summary =======================
 n:count .t.R; k:sum .t.R`pass                                         / tests only: timings are not counted
 -1 ""; -1 s:(string k),"/",(string n)," PASS"; .t.L,:("";s);
