@@ -285,7 +285,7 @@ table.num td:first-child{font-family:var(--sans);font-size:12.5px}
   <div class="meta">KDB-X Community Edition<br>~/Code/autodiff-q<br>posteriors · Greeks · one backward pass<br><button class="themebtn" id="themebtn" type="button" aria-label="Switch colour theme">Theme: auto</button></div>
 </header>
 
-<p class="abstract">A gradient says, for every input of a calculation at once, which way to nudge it and how hard the output answers. It is what an optimiser climbs, what a risk system calls delta and vega, what a calibration follows downhill, and what Chapter Three's samplers — MALA, HMC, NUTS — steer by. Chapter Three wrote every gradient by hand and checked it against central differences; this paper makes the computer do the calculus. The method is reverse-mode automatic differentiation with a <i>tape</i>. As a function runs, every step writes one row: what it did, what it read, what it produced. Then the tape is read once, backwards, and each step passes blame to its inputs by a one-line rule. One backward pass yields the derivative with respect to every input, at a cost that does not grow with their number. This is an explicit q domain-specific language (DSL): a small set of verbs for this one job, rather than differentiation of arbitrary q: q cannot overload <code>+</code>, so a function to be differentiated is written in the tape's verbs — <code>ad</code>, <code>ml</code>, <code>ex</code>, <code>mm</code> — and because each row holds a whole array, a 360-parameter posterior is fifty rows, not a million. <code>ad.q</code> is the engine in 63 executable lines. Labs A1–A3 take it apart; B1–B3 reproduce Chapter Three's hand-written GARCH and factor-model gradients to rounding and drop the result into its NUTS sampler unchanged; C1–C2 compute Black–Scholes Greeks and twenty basket deltas from one backward pass each, checked against bump-and-revalue and the closed form. <code>dump.q</code> checks every rule against central differences and every lab against its answer key, 61 tests in all; <code>ad_check.py</code> checks the five labs' gradients a third way, against JAX, through PyKX.</p>
+<p class="abstract">A gradient says, for every input of a calculation at once, which way to nudge it and how hard the output answers. It is what an optimiser climbs, what a risk system calls delta and vega, what a calibration follows downhill, and what Chapter Three's samplers — MALA, HMC, NUTS — steer by. Chapter Three wrote every gradient by hand and checked it against central differences; this paper makes the computer do the calculus. The method is reverse-mode automatic differentiation with a <i>tape</i>. As a function runs, every step writes one row: what it did, what it read, what it produced. Then the tape is read once, backwards, and each step passes blame to its inputs by a one-line rule. One backward pass yields the derivative with respect to every input, at a cost that does not grow with their number. This is an explicit q domain-specific language (DSL): a small set of verbs for this one job, rather than differentiation of arbitrary q: q cannot overload <code>+</code>, so a function to be differentiated is written in the tape's verbs — <code>ad</code>, <code>ml</code>, <code>ex</code>, <code>mm</code> — and because each row holds a whole array, a 360-parameter posterior is fifty rows, not a million. <code>ad.q</code> is the engine in 63 executable lines. Labs A1–A3 take it apart; B1–B3 reproduce Chapter Three's hand-written GARCH and factor-model gradients to rounding and drop the result into its NUTS sampler unchanged; C1–C2 compute Black–Scholes Greeks and twenty basket deltas from one backward pass each, checked against bump-and-revalue and the closed form. <code>dump.q</code> checks every rule against central differences and every lab against its answer key, 66 tests in all; <code>ad_check.py</code> checks the five labs' gradients a third way, against JAX, through PyKX.</p>
 
 <nav class="toc" id="contents" aria-label="Contents">
   <div><h4><a href="#slowly">Autodiff, Explained Slowly</a></h4><ol><li><a href="#s-goal"><span class="tn">①</span>The Goal</a></li><li><a href="#s-uses"><span class="tn">②</span>What It Is For</a></li><li><a href="#s-recorder"><span class="tn">③</span>A Flight Recorder</a></li><li><a href="#s-blame"><span class="tn">④</span>Passing Blame Back</a></li><li><a href="#s-once"><span class="tn">⑤</span>Once, for Everything</a></li><li><a href="#s-key"><span class="tn">⑥</span>An Answer Key</a></li></ol></div>
@@ -586,6 +586,19 @@ if[o in`k`leaf; :G]</pre></div>
   <h3 id="pykx"><span class="n">⇄</span>Checked from Python</h3>
   <p><code>ad_check.py</code> loads <code>admodels.q</code> through PyKX, lets q draw every lab's data once, pulls it across, and differentiates the same functions with <code>jax.grad</code>: GARCH's recursion with <code>lax.scan</code>, the factor model with JAX's matrix products, the Monte Carlo Greeks on q's own normals. Each comparison prints its largest relative difference and PASS below 10<sup>−12</sup>. <code>ad_mirror.py</code> is the second witness: <code>ad.q</code> transcribed into NumPy op for op — the same tape, the same rules, q's row-wise broadcasting — which runs without q and without JAX, and draws Fig. 7.</p>
   <p class="notice">Measured, PyKX 4.0 and JAX 0.12 on KDB-X 5.0: all ten checks pass. Largest relative difference between the tape and <code>jax.grad</code>: the toy 0; GARCH 1.4 × 10<sup>−15</sup>, and 6.3 × 10<sup>−15</sup> against the hand gradient; the factor model's 360 partials 1.6 × 10<sup>−14</sup>; the call's Greeks 1.7 × 10<sup>−15</sup>; the twenty basket deltas 4.9 × 10<sup>−17</sup>.</p>
+  <p><code>torch_check.py</code> is a third witness, and a speed test. PyTorch, in its default eager mode, records a tape as the code runs, just as <code>ad.q</code> does, so the two can be timed like for like. It differentiates the same five labs on the same data; q's data is pulled across before any clock starts, so no PyKX transfer is timed. PyTorch has no scan, so GARCH's recursion is written as a Python loop, and PyTorch records each of its 2,000 days as separate steps on its tape.</p>
+  <p class="notice">Measured, PyTorch 2.9 on ten threads, against KDB-X 5.0 on one: all seven checks pass, the largest relative difference 1.9 × 10<sup>−14</sup>, on the factor model. Timings below are for one value and gradient together. q's <code>\t</code> counts whole milliseconds over the repeats, so its figures are good to about 0.1 ms.</p>
+  <div class="tbl"><table class="num">
+    <thead><tr><th>Lab</th><th>q tape, ms</th><th>PyTorch, ms</th><th>Why</th></tr></thead>
+    <tbody>
+      <tr><td>A1 toy</td><td>0.020</td><td>0.020</td><td>Eight scalar rows: both are pure bookkeeping.</td></tr>
+      <tr><td>B1 GARCH, 2,000 days</td><td><b>0.50</b></td><td>11.4</td><td>q's recursion is one <code>lr</code> row; PyTorch records 2,000 steps of a loop. q is about 23 times faster.</td></tr>
+      <tr><td>B2 factor model, 360 parameters</td><td>0.31</td><td><b>0.20</b></td><td>A few large matrix products, which PyTorch spreads over ten threads.</td></tr>
+      <tr><td>C1 Greeks, 100,000 paths</td><td>0.95</td><td><b>0.81</b></td><td>Long vectors: the work is arithmetic, not the tape.</td></tr>
+      <tr><td>C2 basket, 20 deltas</td><td>1.35</td><td><b>0.61</b></td><td>A 20 × 50,000 matrix, again multithreaded.</td></tr>
+    </tbody>
+  </table></div>
+  <p>The lesson is the one Lab A3 teaches. When rows hold whole arrays, the tape costs almost nothing, and speed is decided by the arithmetic inside the rows: PyTorch wins there by using more cores. When a calculation is a long recursion, a custom row such as <code>lr</code> keeps the tape short, and q wins by more than an order of magnitude. q could narrow the first gap by running with secondary threads (<code>q -s 10</code>), which this run did not.</p>
   <div class="code"><pre data-lang="py"># ad_check.py: q draws the data and differentiates; JAX differentiates the same function
 r = kx.q('r:.sim.garch[0.05;0.08;0.90;2000]; r-:avg r; r').np()
 def garch(t):
@@ -1142,12 +1155,13 @@ $ git restore --source=FETCH_HEAD mcmc.q gibbs.q grad.q models.q</pre></div>
       <div class="code"><pre data-lang="sh">autodiff-q/
   ad.q            / the tape, .ad
   admodels.q      / the labs, .am
-  dump.q          / the tests: 54, PASS or FAIL
+  dump.q          / the tests: 66, PASS or FAIL
   mcmc.q          / MCMC Chapter One, unchanged
   gibbs.q         / Chapter Two, unchanged
   grad.q          / Chapter Three's samplers, .hm
   models.q        / Chapter Three's models and hand gradients
   ad_check.py     / the PyKX + JAX checks
+  torch_check.py  / the PyKX + PyTorch checks and timings
   ad_mirror.py    / ad.q in NumPy
   index.html      / this page</pre></div>
     </div>
@@ -1174,9 +1188,10 @@ q).gb.summ[`omega`a`b;.garch.wab each c`draws]</pre></div>
     </div>
     <div class="step" id="step-06">
       <h3><span class="n">06</span>Check from Python</h3>
-      <p>Every lab against JAX; and the mirror, which needs neither q nor JAX.</p>
+      <p>Every lab against JAX, then against PyTorch with timings; and the mirror, which needs neither q nor JAX.</p>
       <div class="code"><pre data-lang="sh">$ cd ~/Code/autodiff-q
 $ python3 ad_check.py             / every line ends PASS
+$ python3 torch_check.py          / PASS, then a timing table
 $ python3 -c "import ad_mirror"   / NumPy only</pre></div>
     </div>
     <div class="step" id="step-07">

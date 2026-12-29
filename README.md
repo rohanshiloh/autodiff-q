@@ -20,6 +20,7 @@ twenty basket deltas from one backward pass each, checked against bump-and-reval
 | `dump.q` | The tests: every rule against central differences, every lab against its answer key, then timings |
 | `dumpResults.txt` | The last run of `dump.q` |
 | `ad_check.py` | Five labs' gradients (toy, GARCH, factor model, Greeks, basket) against JAX, through PyKX |
+| `torch_check.py` | The same five labs against PyTorch, with q-against-PyTorch timings |
 | `ad_mirror.py` | `ad.q` in NumPy, op for op — needs neither q nor JAX |
 | `mirror_labs.py` | Runs every lab through the mirror; writes `mirror_results.json` |
 | `index.html` | The paper |
@@ -49,12 +50,13 @@ q).ad.check[.am.toy;2 0.5]       / ~1e-10
 
 ```sh
 cd ~/Code/autodiff-q
-q dump.q                         # 61/61 PASS, then timings; writes dumpResults.txt
+q dump.q                         # 66/66 PASS, then timings; writes dumpResults.txt
 ```
 
 ```sh
 cd ~/Code/autodiff-q
 python3 ad_check.py              # every line ends PASS (needs licensed PyKX and JAX)
+python3 torch_check.py           # PASS, then timings (needs licensed PyKX and PyTorch)
 python3 mirror_labs.py           # NumPy only
 ```
 
