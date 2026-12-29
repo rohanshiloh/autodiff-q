@@ -5,7 +5,7 @@
 
 Read it at **[rohanshiloh.github.io/autodiff-q](https://rohanshiloh.github.io/autodiff-q/)**.
 
-Reverse-mode automatic differentiation in q with a tape. It is an explicit q DSL, not differentiation of
+Reverse-mode automatic differentiation in q with a tape. It is an explicit q domain-specific language (DSL), not differentiation of
 arbitrary q: a function is written in the tape's verbs (`ad sb ml dv mm ex ln sm …`), each verb records one
 row holding a whole array, and one backward pass gives the gradient with respect to every input. The labs reproduce Chapter Three's hand-written GARCH
 and factor-model gradients, feed the tape into its NUTS sampler, and compute Black–Scholes Greeks and
